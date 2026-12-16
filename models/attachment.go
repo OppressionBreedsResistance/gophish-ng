@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/base64"
+	"fmt"
 	"io"
 	"io/ioutil"
 	"net/url"
@@ -13,7 +14,6 @@ import (
 
 	yzip "github.com/yeka/zip"
 )
-
 
 // Attachment contains the fields and methods for
 // an email attachment
@@ -76,7 +76,17 @@ func (a Attachment) Validate() error {
 }
 
 // ApplyTemplate parses different attachment files and applies the supplied phishing template.
-func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (io.Reader, error) {
+func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (reader io.Reader, err error) {
+	// Guard against panics raised while processing an attachment (for example a
+	// malformed or encrypted archive handled by a third-party library). Without
+	// this, a single bad attachment would crash the mailer goroutine and take
+	// the whole server down instead of failing just that one send.
+	defer func() {
+		if r := recover(); r != nil {
+			reader = nil
+			err = fmt.Errorf("recovered from panic while applying template to attachment %q: %v", a.Name, r)
+		}
+	}()
 
 	decodedAttachment := base64.NewDecoder(base64.StdEncoding, strings.NewReader(a.Content))
 
@@ -186,7 +196,16 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (io.Reader, erro
 			if zipFile.FileInfo().IsDir() {
 				continue // skip directory entries
 			}
-			if zipFile.IsEncrypted() && a.Password != "" {
+			if zipFile.IsEncrypted() {
+				if a.Password == "" {
+					// The archive is encrypted but no password is configured, so we
+					// cannot read (and therefore cannot re-template) its contents.
+					// Calling Open() on an encrypted entry without a password panics
+					// (nil dereference) in the underlying zip library, so instead we
+					// send the original archive through untouched.
+					a.vanillaFile = true
+					return bytes.NewReader(b.Bytes()), nil
+				}
 				zipFile.SetPassword(a.Password)
 			}
 			ff, err := zipFile.Open()
