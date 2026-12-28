@@ -1,0 +1,18 @@
+/* The colours of the admin panel */
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: #0e2a33;
+  --md-primary-fg-color--light: #1d4552;
+  --md-primary-fg-color--dark: #0a2029;
+  --md-primary-bg-color: #fff;
+  --md-primary-bg-color--light: rgba(255, 255, 255, .7);
+}
+
+[data-md-color-scheme="default"] {
+  --md-accent-fg-color: #c2410c;
+  --md-typeset-a-color: #0b5c6b;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-accent-fg-color: #f0643c;
+  --md-typeset-a-color: #7cc4d0;
+}

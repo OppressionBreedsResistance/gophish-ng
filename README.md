@@ -1,4 +1,4 @@
-![gophish-ng logo](static/images/gophish-ng_logo.png)
+![gophish-ng](docs/assets/banner.png)
 
 # Gophish-NG
 
