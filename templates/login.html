@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · gophish-ng</title>
+    <link rel="icon" href="/images/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/images/icon.svg" type="image/svg+xml">
+    <script src="/ui/theme.js"></script>
+    <link rel="stylesheet" href="/ui/app.css">
+</head>
+
+<body>
+    <main class="auth">
+        <form action="" method="POST">
+            <h1 class="brand"><img src="/images/icon.svg" alt=""><span><b>gophish</b>-ng</span></h1>
+            {{range .Flashes}}<div class="notice {{.Type}}" role="alert"><div>{{.Message}}</div></div>{{end}}
+            <div class="field"><label for="username">Username</label><input type="text" id="username" name="username" autocomplete="username" required autofocus></div>
+            <div class="field"><label for="password">Password</label><input type="password" id="password" name="password" autocomplete="current-password" required></div>
+            <input type="hidden" name="csrf_token" value="{{.Token}}">
+            <button class="btn primary" type="submit">Sign in</button>
+        </form>
+    </main>
+</body>
+
+</html>

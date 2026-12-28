@@ -1,0 +1,1 @@
+var t=document.querySelector("input[data-strength]"),e=document.getElementById("strength");t?.addEventListener("input",async()=>{let{strength:n}=await import("./chunks/strength-2MMWCH5N.js"),{score:r,label:s}=n(t.value);e.hidden=!t.value,e.dataset.score=String(r),e.querySelector("span").textContent=s});

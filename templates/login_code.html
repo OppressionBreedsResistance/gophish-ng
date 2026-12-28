@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Enter the code · gophish-ng</title>
+    <link rel="icon" href="/images/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/images/icon.svg" type="image/svg+xml">
+    <script src="/ui/theme.js"></script>
+    <link rel="stylesheet" href="/ui/app.css">
+</head>
+
+<body>
+    <main class="auth">
+        <form action="" method="POST">
+            <h1 class="brand"><img src="/images/icon.svg" alt=""><span><b>gophish</b>-ng</span></h1>
+            <p>Signing in as <b>{{.User.Username}}</b>.</p>
+            {{range .Flashes}}<div class="notice {{.Type}}" role="alert"><div>{{.Message}}</div></div>{{end}}
+            <div class="field">
+                <label for="code">Code from your authenticator app</label>
+                <input type="text" id="code" name="code" class="mono" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="40" required autofocus>
+                <div class="hint">Without your phone, enter a recovery code.</div>
+            </div>
+            <input type="hidden" name="csrf_token" value="{{.Token}}">
+            <button class="btn primary" type="submit">Sign in</button>
+            <a href="/login">Use another account</a>
+        </form>
+    </main>
+</body>
+
+</html>

@@ -1,0 +1,55 @@
+# Compiled Object files, Static and Dynamic libs (Shared Objects)
+*.o
+*.a
+*.so
+
+# Folders
+_obj
+_test
+
+# Node Modules
+node_modules
+
+# Architecture specific extensions/prefixes
+*.[568vq]
+[568vq].out
+.DS_Store
+
+*.cgo1.go
+*.cgo2.c
+_cgo_defun.c
+_cgo_gotypes.go
+_cgo_export.*
+
+_testmain.go
+
+gophish_admin.crt
+gophish_admin.key
+gophish.crt
+gophish.key
+
+*.exe
+gophish.db*
+gophish
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Claude Code local settings
+.claude/
+
+# Build artifacts
+dist/
+build/
+
+# The admin panel in static/ui is built from ui/ and committed
+
+# Logs
+*.log
+
+# OS
+Thumbs.db
+site/

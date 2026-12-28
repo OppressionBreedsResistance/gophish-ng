@@ -1,0 +1,44 @@
+{
+  "name": "gophish-ng-ui",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-html": "6.4.12",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.5",
+    "@fontsource/ibm-plex-mono": "6.0.1",
+    "@fontsource/ibm-plex-sans": "6.0.1",
+    "@lezer/highlight": "1.2.5",
+    "@zxcvbn-ts/core": "4.3.0",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "@zxcvbn-ts/language-en": "4.1.2",
+    "codemirror": "6.0.2",
+    "d3-geo": "3.1.2",
+    "papaparse": "5.7.2",
+    "preact": "11.3.0",
+    "topojson-client": "3.1.0",
+    "ua-parser-js": "1.0.42",
+    "world-atlas": "2.0.2"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "3.1.1",
+    "@types/geojson": "7946.0.16",
+    "@types/node": "26.6.12",
+    "@types/papaparse": "5.5.3",
+    "@types/topojson-client": "3.1.5",
+    "@types/ua-parser-js": "0.7.39",
+    "esbuild": "0.28.2",
+    "lucide-static": "1.96.0",
+    "typescript": "7.1.2"
+  }
+}
