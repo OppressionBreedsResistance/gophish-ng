@@ -224,6 +224,13 @@ func (c *Campaign) getDetails() error {
 		log.Warnf("%s: events not found for campaign", err)
 		return err
 	}
+	return c.getObjects()
+}
+
+// getObjects retrieves the template, page and sending profile of the campaign.
+// Columns of the attachments can be omitted.
+func (c *Campaign) getObjects(omit ...string) error {
+	var err error
 	// SMS campaigns have no template and no sending profile (campaigns
 	// created by older versions may point at empty placeholder rows), so
 	// only email campaigns load them.
@@ -237,7 +244,7 @@ func (c *Campaign) getDetails() error {
 			c.Template = Template{Name: "[Deleted]"}
 			log.Warnf("%s: template not found for campaign", err)
 		}
-		err = db.Where("template_id=?", c.Template.Id).Find(&c.Template.Attachments).Error
+		err = db.Omit(omit...).Where("template_id=?", c.Template.Id).Find(&c.Template.Attachments).Error
 		if err != nil {
 			log.Warn(err)
 			return err
@@ -454,6 +461,18 @@ func GetCampaign(id int64, uid int64) (Campaign, error) {
 	}
 	err = c.getDetails()
 	return c, err
+}
+
+// GetCampaignForVisit returns the campaign with what is needed to answer a
+// recipient. The results, the events and the content of attachments are left
+// out, as they can be large and there may be many visits at the same time.
+func GetCampaignForVisit(id int64, uid int64) (Campaign, error) {
+	c := Campaign{}
+	err := db.Where("id = ?", id).Where("user_id = ?", uid).First(&c).Error
+	if err != nil {
+		return c, err
+	}
+	return c, c.getObjects("content")
 }
 
 // GetCampaignResults returns just the campaign results for the given campaign

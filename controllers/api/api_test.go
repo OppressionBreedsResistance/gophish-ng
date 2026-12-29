@@ -102,7 +102,8 @@ func TestSiteImportBaseHref(t *testing.T) {
 		`, ts.URL))))
 	req.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
-	ctx.apiServer.ImportSite(response, req)
+	req.Header.Set("Authorization", "Bearer "+ctx.apiKey)
+	ctx.apiServer.ServeHTTP(response, req)
 	cs := cloneResponse{}
 	err := json.NewDecoder(response.Body).Decode(&cs)
 	if err != nil {

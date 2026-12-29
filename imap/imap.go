@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/mail"
 	"regexp"
 	"strconv"
+	"time"
 
 	"github.com/OppressionBreedsResistance/gophish-ng/dialer"
 	log "github.com/OppressionBreedsResistance/gophish-ng/logger"
@@ -18,6 +22,10 @@ import (
 
 	"github.com/jordan-wright/email"
 )
+
+// commandTimeout is how long the mail server may take to carry out a command,
+// such as sending all unread emails.
+var commandTimeout = 10 * time.Minute
 
 // Email is an email with its UID in the mailbox. Unlike sequence numbers, UIDs
 // stay the same when other programs delete emails.
@@ -154,31 +162,46 @@ func (mbox *Mailbox) GetUnread(markAsRead, delete bool) ([]Email, error) {
 	// Step through each email
 	for msg := range messages {
 		// Extract raw message body. I can't find a better way to do this with the emersion library
-		var em *email.Email
-		var buf []byte
 		for _, value := range msg.Body {
-			buf = make([]byte, value.Len())
-			value.Read(buf)
+			if value == nil {
+				continue // The server didn't send it
+			}
+			raw, err := io.ReadAll(value)
+			if err != nil {
+				log.Error("Error reading an email: ", err)
+				continue
+			}
+			emails = append(emails, Email{Email: parseEmail(raw), UID: msg.Uid})
 			break // There should only ever be one item in this map, but I'm not 100% sure
 		}
-
-		//Remove CR characters, see https://github.com/jordan-wright/email/issues/106
-		tmp := string(buf)
-		re := regexp.MustCompile(`\r`)
-		tmp = re.ReplaceAllString(tmp, "")
-		buf = []byte(tmp)
-
-		rawBodyStream := bytes.NewReader(buf)
-		em, err = email.NewEmailFromReader(rawBodyStream) // Parse with @jordanwright's library
-		if err != nil {
-			return emails, err
-		}
-
-		emtmp := Email{Email: em, UID: msg.Uid}
-		emails = append(emails, emtmp)
-
 	}
 	return emails, nil
+}
+
+// Parsing takes the square of the time for parts that are put into each other,
+// so an email with more of them than this isn't parsed.
+const maxMultiparts = 100
+
+var multipartPattern = regexp.MustCompile("(?i)multipart/")
+
+// parseEmail reads an email. Anybody can write to the mailbox, so for one that
+// is malformed the source is returned as the text, where links can be found too.
+func parseEmail(raw []byte) *email.Email {
+	//Remove CR characters, see https://github.com/jordan-wright/email/issues/106
+	raw = bytes.ReplaceAll(raw, []byte("\r"), nil)
+	err := errors.New("too many parts")
+	if len(multipartPattern.FindAllIndex(raw, maxMultiparts+1)) <= maxMultiparts {
+		var em *email.Email
+		if em, err = email.NewEmailFromReader(bytes.NewReader(raw)); err == nil { // Parse with @jordanwright's library
+			return em
+		}
+	}
+	em := &email.Email{Text: raw}
+	if m, headerErr := mail.ReadMessage(bytes.NewReader(raw)); headerErr == nil {
+		em.From, em.Subject = m.Header.Get("From"), m.Header.Get("Subject")
+	}
+	log.Warnf("Searching the source of an email from '%s', as it can't be read: %v", em.From, err)
+	return em
 }
 
 // trustedRoots are the authorities whose certificates count; nil for those of
@@ -210,6 +233,7 @@ func (mbox *Mailbox) newClient() (*client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	imapClient.Timeout = commandTimeout
 
 	if mbox.OAuth != nil {
 		if err = imapClient.Authenticate(&xoauth2Client{mbox.User, token}); err != nil {

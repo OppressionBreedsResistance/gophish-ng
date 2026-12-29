@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	filippocsrf "filippo.io/csrf"
@@ -184,8 +185,10 @@ func (as *AdminServer) registerRoutes() {
 
 	// Setup static file serving
 	static := http.FileServer(unindexed.Dir("./static/"))
+	// Only these: no login is needed for them, and static/ also has the
+	// attachments made for recipients.
 	router.PathPrefix("/ui/").Handler(revalidate(static))
-	router.PathPrefix("/").Handler(static)
+	router.PathPrefix("/images/").Handler(static)
 
 	// Setup CSRF Protection. filippo.io/csrf/gorilla rejects cross-origin
 	// browser requests based on the Sec-Fetch-Site and Origin headers (the
@@ -206,10 +209,10 @@ func (as *AdminServer) registerRoutes() {
 
 	// Respect X-Forwarded-For and X-Real-IP headers in case we're behind a
 	// reverse proxy.
-	adminHandler = handlers.ProxyHeaders(adminHandler)
+	adminHandler = mid.TrustedProxies(mid.Loopback, as.config.TrustedProxies).Handler(adminHandler)
 
 	// Setup logging
-	adminHandler = handlers.CombinedLoggingHandler(log.Writer(), adminHandler)
+	adminHandler = mid.HideSecrets(handlers.CombinedLoggingHandler(log.Writer(), adminHandler))
 	as.server.Handler = adminHandler
 }
 
@@ -383,6 +386,16 @@ func (as *AdminServer) Impersonate(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
+// unknownUserHash is what the password of a user who doesn't exist is compared
+// with, so that the answer takes as long as for others.
+var unknownUserHash = sync.OnceValue(func() string {
+	hash, err := auth.GeneratePasswordHash(auth.GenerateSecureKey(auth.APIKeyLength))
+	if err != nil {
+		log.Error(err)
+	}
+	return hash
+})
+
 // Login handles the authentication flow for a user. If credentials are valid,
 // a session is created
 func (as *AdminServer) Login(w http.ResponseWriter, r *http.Request) {
@@ -398,6 +411,7 @@ func (as *AdminServer) Login(w http.ResponseWriter, r *http.Request) {
 		u, err := models.GetUserByUsername(username)
 		if err != nil {
 			log.Error(err)
+			_ = auth.ValidatePassword(password, unknownUserHash())
 			as.handleInvalidLogin(w, r, "Invalid Username/Password")
 			return
 		}

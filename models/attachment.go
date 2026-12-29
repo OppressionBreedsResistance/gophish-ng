@@ -46,6 +46,31 @@ var templatableExtensions = map[string]bool{
 	".rels": true,
 }
 
+// maxUnpacked is how large the files in an archive can be together. Unpacking
+// is done in memory, and a small archive can contain a lot.
+const maxUnpacked = 100 << 20
+
+var errArchiveSize = fmt.Errorf("the files in the archive are larger than %d MB together", maxUnpacked>>20)
+
+// unpackBudget is how much can still be unpacked from an archive.
+type unpackBudget int
+
+func (b *unpackBudget) take(n int) error {
+	if *b -= unpackBudget(n); *b < 0 {
+		return errArchiveSize
+	}
+	return nil
+}
+
+func (b *unpackBudget) read(r io.Reader) ([]byte, error) {
+	// The size that an archive states may be wrong
+	contents, err := io.ReadAll(io.LimitReader(r, int64(*b)+1))
+	if err != nil {
+		return nil, err
+	}
+	return contents, b.take(len(contents))
+}
+
 // isTemplatable reports whether the phishing template should be applied to a file
 // with the given extension.
 func isTemplatable(fileExtension string) bool {
@@ -123,13 +148,14 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (reader io.Reade
 		// ii. Apply the template to it
 		// iii. Add the templated content to a new zip Word archive
 		a.vanillaFile = true
+		budget := unpackBudget(maxUnpacked)
 		for _, zipFile := range zipReader.File {
 			ff, err := zipFile.Open()
 			if err != nil {
 				return nil, err
 			}
 			defer ff.Close()
-			contents, err := ioutil.ReadAll(ff)
+			contents, err := budget.read(ff)
 			if err != nil {
 				return nil, err
 			}
@@ -151,6 +177,10 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (reader io.Reade
 				tFile, err = ExecuteTemplate(string(contents), ptx)
 				if err != nil {
 					zipWriter.Close() // Don't use defer when writing files https://www.joeshaw.org/dont-defer-close-on-writable-files/
+					return nil, err
+				}
+				if err = budget.take(max(0, len(tFile)-len(contents))); err != nil {
+					_ = zipWriter.Close()
 					return nil, err
 				}
 				// Check if the subfile changed. We only need this to be set once to know in the future to check the 'parent' file
@@ -192,6 +222,7 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (reader io.Reade
 		}
 		var entries []zipEntry
 		a.vanillaFile = true
+		budget := unpackBudget(maxUnpacked)
 		for _, zipFile := range yzipReader.File {
 			if zipFile.FileInfo().IsDir() {
 				continue // skip directory entries
@@ -212,7 +243,7 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (reader io.Reade
 			if err != nil {
 				return nil, err
 			}
-			contents, readErr := ioutil.ReadAll(ff)
+			contents, readErr := budget.read(ff)
 			ff.Close()
 			if readErr != nil {
 				return nil, readErr
@@ -223,6 +254,9 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (reader io.Reade
 			if isTemplatable(subFileExtension) {
 				tFile, err = ExecuteTemplate(string(contents), ptx)
 				if err != nil {
+					return nil, err
+				}
+				if err = budget.take(max(0, len(tFile)-len(contents))); err != nil {
 					return nil, err
 				}
 				if tFile != string(contents) {

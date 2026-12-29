@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/ioutil"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/OppressionBreedsResistance/gophish-ng/auth"
@@ -121,6 +122,28 @@ func createTemporaryPassword(u *User) error {
 	return nil
 }
 
+// protectDatabase keeps other users of the computer from reading the database,
+// which has passwords of mail servers and what people submitted. It creates the
+// file if it doesn't exist. The group keeps its access.
+func protectDatabase(path string) error {
+	if path == ":memory:" || strings.HasPrefix(path, "file:") || strings.Contains(path, "?") {
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if mode := info.Mode().Perm(); mode&0o007 != 0 {
+		return f.Chmod(mode &^ 0o007)
+	}
+	return nil
+}
+
 // Setup initializes the database and runs any needed migrations.
 //
 // First, it establishes a connection to the database, then runs any migrations
@@ -153,6 +176,12 @@ func Setup(c *config.Config) error {
 			// Default database is sqlite3, which supports no tls, as connection
 			// is file based
 		default:
+		}
+	}
+
+	if chooseDBDialect(conf.DBName) != "mysql" {
+		if err = protectDatabase(conf.DBPath); err != nil {
+			log.Warnf("other users of this computer may be able to read the database: %v", err)
 		}
 	}
 

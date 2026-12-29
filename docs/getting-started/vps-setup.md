@@ -87,7 +87,7 @@ The script is idempotent — safe to run again on an existing installation:
 
 - Pulls the latest `master` branch and rebuilds the binary
 - Skips already-installed packages and existing certificates
-- Overwrites `config.json` and the systemd unit file
+- Overwrites `config.json` and the systemd unit file. Both keep the data of the service from other users of the server
 
 !!! warning "DNS must resolve before running"
     The Let's Encrypt HTTP-01 challenge requires that each domain already points to the VPS IP in DNS. Certificate issuance will fail if DNS is not propagated yet.

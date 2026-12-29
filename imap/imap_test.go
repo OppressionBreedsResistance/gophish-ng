@@ -160,10 +160,7 @@ func TestMatchEmail(t *testing.T) {
 		"https://x.example/?rid=AbC1234":                           "",
 		"https://x.example/?keyname=AbC":                           "",
 	} {
-		got, err := matchEmail(&email.Email{Text: []byte(text)})
-		if err != nil {
-			t.Fatal(err)
-		}
+		got := matchEmail(&email.Email{Text: []byte(text)})
 		if want == "" && len(got) != 0 || want != "" && (len(got) != 1 || !got[want]) {
 			t.Errorf("%s: %v", text, got)
 		}

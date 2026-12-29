@@ -27,6 +27,7 @@ import (
 	ctx "github.com/OppressionBreedsResistance/gophish-ng/context"
 	"github.com/OppressionBreedsResistance/gophish-ng/controllers/api"
 	log "github.com/OppressionBreedsResistance/gophish-ng/logger"
+	mid "github.com/OppressionBreedsResistance/gophish-ng/middleware"
 	"github.com/OppressionBreedsResistance/gophish-ng/models"
 	"github.com/OppressionBreedsResistance/gophish-ng/util"
 	"github.com/gorilla/handlers"
@@ -44,7 +45,10 @@ func customError(w http.ResponseWriter, error string, code int) {
 func customNotFound(w http.ResponseWriter, r *http.Request) {
 	tmpl404, err := template.ParseFiles("templates/404.html")
 	if err != nil {
-		log.Fatal(err)
+		// There may be too many open connections to read a file
+		log.Error(err)
+		http.NotFound(w, r)
+		return
 	}
 	var b bytes.Buffer
 	err = tmpl404.Execute(&b, "")
@@ -124,9 +128,10 @@ type turnstileVerifyResponse struct {
 // provided options applied.
 func NewPhishingServer(config config.PhishServer, options ...PhishingServerOption) *PhishingServer {
 	defaultServer := &http.Server{
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
-		Addr:         config.ListenURL,
+		ReadTimeout:    10 * time.Second,
+		WriteTimeout:   10 * time.Second,
+		MaxHeaderBytes: maxHeaderSize,
+		Addr:           config.ListenURL,
 	}
 	ps := &PhishingServer{
 		server: defaultServer,
@@ -251,7 +256,7 @@ func (ps *PhishingServer) serveTurnstileChallenge(w http.ResponseWriter, rid str
 // verifies the token with Cloudflare, and on success sets a session cookie
 // before redirecting the visitor back to the phishing page.
 func (ps *PhishingServer) TurnstileVerifyHandler(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
+	if err := parseForm(r); err != nil {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return
 	}
@@ -330,10 +335,11 @@ func (ps *PhishingServer) turnstileMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// Extract RId from query param (most routes) or from path (hosted attachments)
-		rid := r.URL.Query().Get(models.RecipientParameter)
+		// Extract RId from path (hosted attachments) or from query param (most
+		// routes). It has to be the one that the request is answered for.
+		rid := extractRIdFromPath(path)
 		if rid == "" {
-			rid = extractRIdFromPath(path)
+			rid = r.URL.Query().Get(models.RecipientParameter)
 		}
 		if rid == "" || !ps.isTurnstileVerified(r, rid) {
 			if rid == "" {
@@ -403,7 +409,7 @@ func (ps *PhishingServer) registerRoutes() {
 
 	// Respect X-Forwarded-For and X-Real-IP headers in case we're behind a
 	// reverse proxy.
-	phishHandler = handlers.ProxyHeaders(phishHandler)
+	phishHandler = mid.TrustedProxies(mid.Loopback, mid.Cloudflare, ps.config.TrustedProxies).Handler(phishHandler)
 
 	// Cloudflare Turnstile — wraps the entire router (no-op when keys are empty)
 	phishHandler = ps.turnstileMiddleware(phishHandler)
@@ -438,7 +444,7 @@ func hostedAttachment(w http.ResponseWriter, r *http.Request) {
 		customNotFound(w, r)
 		return
 	}
-	c, err := models.GetCampaign(rs.CampaignId, rs.UserId)
+	c, err := models.GetCampaignForVisit(rs.CampaignId, rs.UserId)
 	if err != nil || c.Status == models.CampaignComplete {
 		customNotFound(w, r)
 		return
@@ -446,16 +452,50 @@ func hostedAttachment(w http.ResponseWriter, r *http.Request) {
 	serveStatic(w, r)
 }
 
-// maxFormSize is how much typed data is read from a submitted form.
-const maxFormSize = 10 << 20
+// What visitors send is stored, so there are limits for how much it can be.
+const (
+	// maxFormSize is how much typed data is read from a submitted form.
+	maxFormSize   = 64 << 10
+	maxHeaderSize = 64 << 10
+	maxUserAgent  = 1 << 10
+)
 
-// parseForm is like r.ParseForm, but also reads multipart/form-data. Of a file
-// only the name is kept, as when a browser sends a form in the usual way.
+// cutForm cuts the body of a request after maxFormSize.
+func cutForm(r *http.Request) error {
+	b, err := io.ReadAll(io.LimitReader(r.Body, maxFormSize))
+	if err != nil {
+		return err
+	}
+	if i := bytes.LastIndexByte(b, '%'); len(b) == maxFormSize && i > len(b)-3 {
+		b = b[:i] // half an escape sequence is an error
+	}
+	skipRest(r)
+	r.Body = io.NopCloser(bytes.NewReader(b))
+	return nil
+}
+
+// skipRest reads the rest of the body, since browsers may not show the answer
+// when the connection is closed while they are sending.
+func skipRest(r *http.Request) {
+	if _, err := io.Copy(io.Discard, r.Body); err != nil {
+		log.Warn(err)
+	}
+}
+
+// parseForm is like r.ParseForm, but reads less and also takes
+// multipart/form-data. Of a file only the name is kept, as when a browser sends
+// a form in the usual way.
 func parseForm(r *http.Request) error {
+	t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if t == "application/x-www-form-urlencoded" {
+		if err := cutForm(r); err != nil {
+			return err
+		}
+	}
 	if err := r.ParseForm(); err != nil {
 		return err
 	}
-	if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t != "multipart/form-data" {
+	if t != "multipart/form-data" {
 		return nil
 	}
 	form, err := r.MultipartReader()
@@ -486,6 +526,7 @@ func parseForm(r *http.Request) error {
 		left -= int64(len(part.FormName()) + len(value))
 		fields.Add(part.FormName(), value)
 	}
+	skipRest(r)
 	for name, values := range fields {
 		r.Form[name] = append(values, r.Form[name]...)
 	}
@@ -725,7 +766,11 @@ func setupContext(r *http.Request) (*http.Request, error) {
 		log.Error(err)
 		return r, err
 	}
-	rid := r.Form.Get(models.RecipientParameter)
+	// The one in the link counts, as for the Turnstile challenge
+	rid := r.URL.Query().Get(models.RecipientParameter)
+	if rid == "" {
+		rid = r.Form.Get(models.RecipientParameter)
+	}
 	if rid == "" {
 		return r, ErrInvalidRequest
 	}
@@ -756,7 +801,7 @@ func setupContext(r *http.Request) (*http.Request, error) {
 	if err != nil {
 		return r, err
 	}
-	c, err := models.GetCampaign(rs.CampaignId, rs.UserId)
+	c, err := models.GetCampaignForVisit(rs.CampaignId, rs.UserId)
 	if err != nil {
 		log.Error(err)
 		return r, err
@@ -779,7 +824,8 @@ func setupContext(r *http.Request) (*http.Request, error) {
 		Browser: make(map[string]string),
 	}
 	d.Browser["address"] = ip
-	d.Browser["user-agent"] = r.Header.Get("User-Agent")
+	userAgent := r.Header.Get("User-Agent")
+	d.Browser["user-agent"] = userAgent[:min(len(userAgent), maxUserAgent)]
 
 	r = ctx.Set(r, "rid", rid)
 	r = ctx.Set(r, "result", rs)

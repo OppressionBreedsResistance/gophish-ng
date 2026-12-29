@@ -29,6 +29,21 @@ To go back, stop the service, put the copied directory back and start it.
 - Changing a password replaces the API key, so scripts need the new one.
 - Behind a proxy that changes the host name, add the address of the panel to `trusted_origins`, with `https://`.
 
+## From 1.0.0
+
+Nothing changes in the database. Check these before you replace the files:
+
+- **A proxy on another computer or in another container** has to be in `trusted_proxies`. One on the same computer and Cloudflare in front of the phishing server need nothing. See [Behind a proxy](configuration.md#behind-a-proxy).
+- **Reading `gophish.db` directly**, for example for a backup, takes the user that Gophish-NG runs as, its group, or `sudo`. Other users of the server lose access to it.
+- **Sending profiles for a mail server without encryption** don't send a password any more, unless the server is on the same computer. With the methods other than `LOGIN` this was the case before.
+- **Templates with `range`, `template` or `block`** are refused, and so are archives with more than 100 MB of files.
+
+An existing installation keeps its files as they are, so do this once:
+
+```bash
+sudo chmod 600 /opt/gophish-ng/config.json
+```
+
 ## A clone of the earlier repository
 
 This repository starts with version 1.0 and has no common history with the earlier one, so `git pull` doesn't work in an old clone. Clone it again.

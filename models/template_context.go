@@ -7,7 +7,6 @@ import (
 	"net/mail"
 	"net/url"
 	"path"
-	"text/template"
 )
 
 // TemplateContext is an interface that allows both campaigns and email
@@ -142,11 +141,11 @@ func validateCampaignURL(base string) error {
 // template body and data.
 func ExecuteTemplate(text string, data interface{}) (string, error) {
 	buff := bytes.Buffer{}
-	tmpl, err := template.New("template").Parse(text)
+	tmpl, budget, err := parseTemplate(text)
 	if err != nil {
 		return buff.String(), err
 	}
-	err = tmpl.Execute(&buff, data)
+	err = tmpl.Execute(budgetWriter{&buff, budget}, data)
 	return buff.String(), err
 }
 

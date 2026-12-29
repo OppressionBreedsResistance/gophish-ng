@@ -16,6 +16,9 @@ type AdminServer struct {
 	CSRFKey              string   `json:"csrf_key"`
 	AllowedInternalHosts []string `json:"allowed_internal_hosts"`
 	TrustedOrigins       []string `json:"trusted_origins"`
+	// TrustedProxies are the addresses or networks of proxies in front of the
+	// server, besides those on the same computer
+	TrustedProxies []string `json:"trusted_proxies"`
 }
 
 // PhishServer represents the Phish server configuration details
@@ -24,6 +27,9 @@ type PhishServer struct {
 	UseTLS    bool   `json:"use_tls"`
 	CertPath  string `json:"cert_path"`
 	KeyPath   string `json:"key_path"`
+	// TrustedProxies are the addresses or networks of proxies in front of the
+	// server, besides those on the same computer and those of Cloudflare
+	TrustedProxies []string `json:"trusted_proxies"`
 }
 
 // TurnstileConfig holds the Cloudflare Turnstile site/secret key pair.

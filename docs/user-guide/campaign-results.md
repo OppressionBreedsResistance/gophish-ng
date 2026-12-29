@@ -22,6 +22,8 @@ Two things are recorded next to the status, because they can happen at any point
 
 Open a row to see everything one recipient did, with times, device and submitted data. **Replay submitted data** sends the captured form to an address of your choice in a new tab.
 
+Of each submission, the first 64 kB are stored. For one recipient there are up to 1000 events and 1 MB of submitted data; whatever comes after that still changes the status.
+
 ## Exports
 
 **Export results** has one row per recipient, **Export events** one row per event. **Export SMS list** has the tracked link of each recipient.

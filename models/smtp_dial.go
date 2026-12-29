@@ -180,13 +180,16 @@ func (s *smtpSender) Close() error {
 }
 
 // loginAuth is the LOGIN authentication mechanism, which net/smtp lacks. As
-// there, passwords are only sent over an encrypted connection, unless the
-// server asks for LOGIN without offering encryption.
+// there, passwords are only sent over an encrypted connection, or to a server
+// on the same computer.
 type loginAuth struct {
 	username, password string
 }
 
-func (a *loginAuth) Start(*smtp.ServerInfo) (string, []byte, error) {
+func (a *loginAuth) Start(server *smtp.ServerInfo) (string, []byte, error) {
+	if !server.TLS && !slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, server.Name) {
+		return "", nil, errors.New("the connection to the mail server is not encrypted, so the password isn't sent")
+	}
 	return "LOGIN", nil, nil
 }
 

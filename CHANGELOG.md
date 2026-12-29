@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+**Security**
+
+- The panel serves only its own scripts and icons without a login, not other files from `static/`.
+- Addresses of visitors are taken from proxy headers only if these come from a trusted proxy. The limit for signing in can't be avoided with them.
+- Limits for what one recipient can store, for templates, archives and imported websites, so that none of them can use up the memory.
+- Malformed emails in the mailbox for reports, broken CSV files and a lack of file descriptors don't stop the server or the reports.
+- Passwords for mail servers with `LOGIN` authentication are only sent over an encrypted connection.
+- Only administrators can import landing pages from internal addresses.
+- The Turnstile check covers the recipient whose page or attachment is opened.
+- The database, the log file and `config.json` are kept from other users of the server, and API keys are kept out of the log.
+- The answer to a wrong login takes as long for unknown usernames as for others.
+- `setup_vps.sh` installs a pinned version of acme.sh, and the Docker image doesn't print its configuration.
+
+**Changed**
+
+- New settings `trusted_proxies` for the panel and the phishing server. They are needed if a proxy runs on another computer or in another container.
+- `allowed_internal_hosts` no longer blocks the Internet.
+- `/api/import/group` answers 400 with the reason if the file can't be read.
+
+**Fixed**
+
+- Large forms are recorded with their first 64 kB. Above 10 MB, they weren't recorded at all.
+- People imported from a CSV file through the API don't get missing values from the row before.
+
+See [Upgrading](docs/getting-started/upgrading.md#from-100) before you replace 1.0.0.
+
 ## 1.0.0
 
 The first version in this repository. Earlier changes were made in a fork of [Gophish](https://github.com/gophish/gophish) 0.12.1.

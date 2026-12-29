@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
+	"time"
 
+	ctx "github.com/OppressionBreedsResistance/gophish-ng/context"
 	"github.com/OppressionBreedsResistance/gophish-ng/dialer"
 	log "github.com/OppressionBreedsResistance/gophish-ng/logger"
 	"github.com/OppressionBreedsResistance/gophish-ng/models"
@@ -16,6 +19,12 @@ import (
 	"github.com/PuerkitoBio/goquery"
 	"github.com/jordan-wright/email"
 )
+
+// importTimeout is how long loading a website for an import may take.
+var importTimeout = 30 * time.Second
+
+// maxImportSize is how large the HTML of an imported website can be.
+const maxImportSize = 10 << 20
 
 type cloneRequest struct {
 	URL              string `json:"url"`
@@ -43,7 +52,7 @@ type emailResponse struct {
 func (as *Server) ImportGroup(w http.ResponseWriter, r *http.Request) {
 	ts, err := util.ParseCSV(r)
 	if err != nil {
-		JSONResponse(w, models.Response{Success: false, Message: "Error parsing CSV"}, http.StatusInternalServerError)
+		JSONResponse(w, models.Response{Success: false, Message: "Error parsing CSV: " + err.Error()}, http.StatusBadRequest)
 		return
 	}
 	JSONResponse(w, ts, http.StatusOK)
@@ -96,6 +105,20 @@ func (as *Server) ImportEmail(w http.ResponseWriter, r *http.Request) {
 	JSONResponse(w, er, http.StatusOK)
 }
 
+// mayImportInternal reports whether the user can import sites from the internal
+// network. Importing shows them the content, so this is only for administrators.
+func mayImportInternal(r *http.Request) bool {
+	user, ok := ctx.Get(r, "user").(models.User)
+	if !ok {
+		return false
+	}
+	allowed, err := user.HasPermission(models.PermissionModifySystem)
+	if err != nil {
+		log.Error(err)
+	}
+	return allowed
+}
+
 // ImportSite allows for the importing of HTML from a website
 // Without "include_resources" set, it will merely place a "base" tag
 // so that all resources can be loaded relative to the given URL.
@@ -114,21 +137,34 @@ func (as *Server) ImportSite(w http.ResponseWriter, r *http.Request) {
 		JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusBadRequest)
 		return
 	}
-	restrictedDialer := dialer.Dialer()
+	restrictedDialer := dialer.PublicDialer()
+	if mayImportInternal(r) {
+		restrictedDialer = dialer.Dialer()
+	}
 	tr := &http.Transport{
 		DialContext: restrictedDialer.DialContext,
 		TLSClientConfig: &tls.Config{
 			InsecureSkipVerify: true,
 		},
 	}
-	client := &http.Client{Transport: tr}
+	defer tr.CloseIdleConnections()
+	client := &http.Client{Transport: tr, Timeout: importTimeout}
 	resp, err := client.Get(cr.URL)
 	if err != nil {
 		JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusBadRequest)
 		return
 	}
+	defer func() { _ = resp.Body.Close() }()
+	page, err := io.ReadAll(io.LimitReader(resp.Body, maxImportSize+1))
+	if err == nil && len(page) > maxImportSize {
+		err = fmt.Errorf("the page is larger than %d MB", maxImportSize>>20)
+	}
+	if err != nil {
+		JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusBadRequest)
+		return
+	}
 	// Insert the base href tag to better handle relative resources
-	d, err := goquery.NewDocumentFromResponse(resp)
+	d, err := goquery.NewDocumentFromReader(bytes.NewReader(page))
 	if err != nil {
 		JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusBadRequest)
 		return

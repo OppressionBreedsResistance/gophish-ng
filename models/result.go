@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	log "github.com/OppressionBreedsResistance/gophish-ng/logger"
 	"github.com/oschwald/maxminddb-golang"
 	"gorm.io/gorm"
 )
@@ -152,7 +151,7 @@ func (r *Result) HandleFormSubmit(details EventDetails) error {
 }
 
 func (r *Result) handleStep(step string, details EventDetails) error {
-	event, err := r.createEvent(step, details)
+	event, err := r.createVisit(step, details)
 	if err != nil {
 		return err
 	}
@@ -165,7 +164,7 @@ func (r *Result) handleStep(step string, details EventDetails) error {
 // HandleEmailReport updates a Result in the case where they report a simulated
 // phishing email using the HTTP handler.
 func (r *Result) HandleEmailReport(details EventDetails) error {
-	event, err := r.createEvent(EventReported, details)
+	event, err := r.createVisit(EventReported, details)
 	if err != nil {
 		return err
 	}
@@ -182,11 +181,11 @@ func (r *Result) HandleAttachmentOpened(details EventDetails) error {
 		return inferred.Error
 	}
 	if inferred.RowsAffected > 0 {
-		if _, err := r.createEvent(EventOpened, details); err != nil {
+		if _, err := r.createVisit(EventOpened, details); err != nil {
 			return err
 		}
 	}
-	event, err := r.createEvent(EventAttachment, details)
+	event, err := r.createVisit(EventAttachment, details)
 	if err != nil {
 		return err
 	}
@@ -199,7 +198,7 @@ func (r *Result) UpdateGeo(addr string) error {
 	// Open a connection to the maxmind db
 	mmdb, err := maxminddb.Open("static/db/geolite2-city.mmdb")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer mmdb.Close()
 	ip := net.ParseIP(addr)

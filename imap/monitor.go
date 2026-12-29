@@ -7,7 +7,6 @@ package imap
 *		 - Add field to User for numner of non-campaign emails reported
  */
 import (
-	"bytes"
 	"context"
 	"net/mail"
 	"path/filepath"
@@ -143,12 +142,7 @@ func checkForNewEmails(im models.IMAP) {
 				}
 			}
 
-			rids, err := matchEmail(m.Email) // Search email Text, HTML, and each attachment for IDs of recipients
-
-			if err != nil {
-				log.Errorf("Error searching email for rids from user '%s': %s", m.Email.From, err.Error())
-				continue
-			}
+			rids := matchEmail(m.Email) // Search email Text, HTML, and each attachment for IDs of recipients
 			if len(rids) < 1 {
 				// In the future this should be an alert in Gophish
 				log.Infof("User '%s' reported email with subject '%s'. This is not a GoPhish campaign; you should investigate it.", m.Email.From, m.Email.Subject)
@@ -214,7 +208,7 @@ func checkRIDs(em *email.Email, rids map[string]bool) {
 }
 
 // returns a slice of gophish rid paramters found in the email HTML, Text, and attachments
-func matchEmail(em *email.Email) (map[string]bool, error) {
+func matchEmail(em *email.Email) map[string]bool {
 	rids := make(map[string]bool)
 	checkRIDs(em, rids)
 
@@ -224,15 +218,9 @@ func matchEmail(em *email.Email) (map[string]bool, error) {
 		if a.Header.Get("Content-Type") == "message/rfc822" || ext == ".eml" {
 
 			// Let's decode the email
-			rawBodyStream := bytes.NewReader(a.Content)
-			attachmentEmail, err := email.NewEmailFromReader(rawBodyStream)
-			if err != nil {
-				return rids, err
-			}
-
-			checkRIDs(attachmentEmail, rids)
+			checkRIDs(parseEmail(a.Content), rids)
 		}
 	}
 
-	return rids, nil
+	return rids
 }

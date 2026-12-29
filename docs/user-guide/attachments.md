@@ -43,6 +43,8 @@ When a `.zip` file is used as an attachment, Gophish-NG:
 Files inside the archive that are not on that list — images, binaries, nested Office
 documents — are repacked byte-for-byte.
 
+The files in an archive can have up to 100 MB together. This also applies to Office documents.
+
 See [Password-Protected ZIP](../features/password-zip.md) for full setup instructions.
 
 ## Attachment Click Tracking

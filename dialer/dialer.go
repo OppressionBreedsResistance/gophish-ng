@@ -59,6 +59,14 @@ func Dialer() *net.Dialer {
 	return DefaultDialer.Dialer()
 }
 
+// PublicDialer returns a net.Dialer for connections made for users who must not
+// reach the internal network, except for the hosts allowed by the DefaultDialer.
+func PublicDialer() *net.Dialer {
+	d := DefaultDialer.Dialer()
+	d.Control = denyControl(DefaultDialer.allowedHosts, allInternal)
+	return d
+}
+
 // Dialer returns a net.Dialer that restricts outbound connections to only the
 // allowed addresses over TCP.
 //
@@ -94,20 +102,27 @@ var allInternal = []string{
 	"100.64.0.0/10",      // CGNAT
 	"172.16.0.0/12",      // RFC1918
 	"169.254.0.0/16",     // RFC3927 link-local
+	"192.0.0.0/24",       // IETF protocol assignments
 	"192.88.99.0/24",     // IPv6 to IPv4 Relay
 	"192.168.0.0/16",     // RFC1918
+	"198.18.0.0/15",      // Benchmarks
 	"198.51.100.0/24",    // TEST-NET-2
 	"203.0.113.0/24",     // TEST-NET-3
 	"224.0.0.0/4",        // Multicast
 	"240.0.0.0/4",        // Reserved
 	"255.255.255.255/32", // Broadcast
-	"::/0",               // Default route
-	"::/128",             // Unspecified address
-	"::1/128",            // IPv6 loopback
-	"::ffff:0:0/96",      // IPv4 mapped addresses.
-	"::ffff:0:0:0/96",    // IPv4 translated addresses.
-	"fe80::/10",          // IPv6 link-local
-	"fc00::/7",           // IPv6 unique local addr
+	// IPv4 mapped addresses are compared with the ranges above. A range for
+	// them would cover every IPv4 address.
+	"::/128",          // Unspecified address
+	"::1/128",         // IPv6 loopback
+	"::ffff:0:0:0/96", // IPv4 translated addresses.
+	"64:ff9b::/96",    // NAT64
+	"64:ff9b:1::/48",  // NAT64
+	"2002::/16",       // 6to4
+	"fe80::/10",       // IPv6 link-local
+	"fec0::/10",       // IPv6 site-local
+	"fc00::/7",        // IPv6 unique local addr
+	"ff00::/8",        // IPv6 multicast
 }
 
 type dialControl = func(network, address string, c syscall.RawConn) error
@@ -118,6 +133,15 @@ type restrictedDialer struct {
 }
 
 func restrictedControl(allowed []*net.IPNet) dialControl {
+	if len(allowed) > 0 {
+		return denyControl(allowed, allInternal)
+	}
+	return denyControl(allowed, defaultDeny)
+}
+
+// denyControl refuses connections to the ranges in denyList that are not in
+// allowed.
+func denyControl(allowed []*net.IPNet, denyList []string) dialControl {
 	return func(network string, address string, conn syscall.RawConn) error {
 		if !(network == "tcp4" || network == "tcp6") {
 			return fmt.Errorf("%s is not a safe network type", network)
@@ -131,11 +155,6 @@ func restrictedControl(allowed []*net.IPNet) dialControl {
 		ip := net.ParseIP(host)
 		if ip == nil {
 			return fmt.Errorf("%s is not a valid IP address", host)
-		}
-
-		denyList := defaultDeny
-		if len(allowed) > 0 {
-			denyList = allInternal
 		}
 
 		for _, ipRange := range allowed {

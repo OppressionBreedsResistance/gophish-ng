@@ -33,6 +33,9 @@ GOPHISH_BRANCH="master"
 GO_VERSION="1.26.12"
 GO_SHA256="625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f"
 
+# Pinned acme.sh release, with the commit of its tag
+ACME_VERSION="3.1.8"
+ACME_COMMIT="b97f768379c96213161ff2f8d2ae8a67dbf0411b"
 ACME_HOME="/root/.acme.sh"
 ACME_CERTS_DIR="/etc/ssl/gophish"
 WEBROOT="/var/www/acme-challenge"
@@ -215,11 +218,19 @@ step "Installing acme.sh"
 if [[ -f "${ACME_HOME}/acme.sh" ]]; then
     success "acme.sh already installed."
 else
-    info "Installing acme.sh..."
-    curl https://get.acme.sh | sh
-    # shellcheck source=/dev/null
-    source ~/.bashrc
-    success "acme.sh installed."
+    info "Installing acme.sh ${ACME_VERSION}..."
+    ACME_TMP="$(mktemp -d)"
+    git clone --quiet --depth 1 --branch "v${ACME_VERSION}" \
+        -c advice.detachedHead=false \
+        https://github.com/acmesh-official/acme.sh.git "${ACME_TMP}/acme.sh" \
+        || error "Could not download acme.sh ${ACME_VERSION} from GitHub."
+    [[ "$(git -C "${ACME_TMP}/acme.sh" rev-parse HEAD)" == "${ACME_COMMIT}" ]] \
+        || error "acme.sh ${ACME_VERSION} is not the expected commit — refusing to install."
+    # Like below, acme.sh refuses to run when SUDO_USER is set
+    (cd "${ACME_TMP}/acme.sh" && env -u SUDO_USER ./acme.sh --install --home "${ACME_HOME}") \
+        || error "acme.sh installation failed."
+    rm -rf "${ACME_TMP}"
+    success "acme.sh ${ACME_VERSION} installed."
 fi
 
 ACME="${ACME_HOME}/acme.sh"
@@ -474,6 +485,9 @@ else
     }'
 fi
 
+# It has the secret key of Turnstile, so only the service may read it
+touch "${GOPHISH_DIR}/config.json"
+chmod 600 "${GOPHISH_DIR}/config.json"
 cat > "${GOPHISH_DIR}/config.json" <<JSONEOF
 {
     "admin_server": {
@@ -541,6 +555,7 @@ SyslogIdentifier=gophish
 # Harden
 NoNewPrivileges=true
 PrivateTmp=true
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

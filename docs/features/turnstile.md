@@ -59,7 +59,7 @@ After a successful challenge, a signed cookie `ts_v` is set:
 ts_v=<RId>|<timestamp>|<HMAC-SHA256>
 ```
 
-- Cookie is tied to the specific recipient (`RId`) — a cookie from one campaign link cannot be reused for another
+- Cookie is tied to the specific recipient (`RId`) — a cookie from one campaign link cannot be reused for another, nor for the hosted attachment of another recipient
 - Expires after **1 hour**
 - Signed with HMAC-SHA256 using the Turnstile secret key — cannot be forged
 

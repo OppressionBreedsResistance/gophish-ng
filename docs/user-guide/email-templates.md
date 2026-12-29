@@ -16,6 +16,8 @@ An email template has a subject, an HTML and a text version, and attachments.
 
 These placeholders work in the email body, subject, **and** inside supported attachment files (`.ps1`, `.bat`, `.pdf`, and files inside `.zip` archives).
 
+Conditions and functions of [Go templates](https://pkg.go.dev/text/template) work too, for example `{{if .Position}}, {{.Position}}{{end}}`. Loops (`range`) and templates within templates (`template`, `block`) can't be used.
+
 ## Tracking URL
 
 The `{{.URL}}` placeholder expands to the phishing server URL with the recipient's unique identifier:

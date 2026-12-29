@@ -24,7 +24,8 @@ func makeImportRequest(ctx *testContext, allowedHosts []string, url string) *htt
 		`, url))))
 	req.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
-	ctx.apiServer.ImportSite(response, req)
+	req.Header.Set("Authorization", "Bearer "+ctx.apiKey)
+	ctx.apiServer.ServeHTTP(response, req)
 	dialer.SetAllowedHosts(orig)
 	return response
 }

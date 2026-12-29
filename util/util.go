@@ -56,6 +56,9 @@ func ParseCSV(r *http.Request) ([]models.Target, error) {
 		if err == io.EOF {
 			break
 		}
+		if err != nil {
+			return ts, err
+		}
 		// Skip the "submit" part
 		if part.FileName() == "" {
 			continue
@@ -63,20 +66,19 @@ func ParseCSV(r *http.Request) ([]models.Target, error) {
 		defer part.Close()
 		reader := csv.NewReader(part)
 		reader.TrimLeadingSpace = true
+		reader.FieldsPerRecord = -1
 		record, err := reader.Read()
 		if err == io.EOF {
 			break
+		}
+		if err != nil {
+			return ts, err
 		}
 		fi := -1
 		li := -1
 		ei := -1
 		pi := -1
 		phi := -1
-		fn := ""
-		ln := ""
-		ea := ""
-		ps := ""
-		ph := ""
 		for i, v := range record {
 			switch {
 			case firstNameRegex.MatchString(v):
@@ -99,6 +101,10 @@ func ParseCSV(r *http.Request) ([]models.Target, error) {
 			if err == io.EOF {
 				break
 			}
+			if err != nil {
+				return ts, err
+			}
+			fn, ln, ea, ps, ph := "", "", "", "", ""
 			if fi != -1 && len(record) > fi {
 				fn = record[fi]
 			}
