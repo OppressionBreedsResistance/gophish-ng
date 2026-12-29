@@ -13,7 +13,7 @@ const good = (): CampaignConfig => ({
   page: { name: "P", html: "<form>", capture_credentials: true, capture_passwords: false, redirect_url: "" },
   smtp: { name: "M", host: "smtp:587", username: "", from_address: "noreply@example.com", ignore_cert_errors: false, headers: [] },
 });
-const texts = (c: CampaignConfig, people = [person]) => preflight(c, people, now).map((x) => `${x.level}: ${x.text}`).join("\n");
+const texts = (c: CampaignConfig, people = [person], readCode = true) => preflight(c, people, now, readCode).map((x) => `${x.level}: ${x.text}`).join("\n");
 
 test("a complete campaign has nothing to report", () => assert.equal(texts(good()), ""));
 
@@ -62,4 +62,10 @@ test("a Google account has to be connected, and shows its own address", () => {
   c.template!.envelope_sender = "Jan <Jan@gmail.com>";
   c.smtp!.not_connected = false;
   assert.equal(texts(c), "");
+});
+
+test("saving passwords takes a read code", () => {
+  const c = { ...good(), page: { ...good().page!, capture_passwords: true } };
+  assert.match(texts(c), /^info: .*encrypted/);
+  assert.match(texts(c, [person], false), /^error: .*read code/);
 });

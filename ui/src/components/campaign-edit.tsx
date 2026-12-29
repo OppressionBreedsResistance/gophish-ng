@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { api } from "../api.ts";
+import { api, boot } from "../api.ts";
 import { byName, options, pageConfig, profileConfig, templateConfig } from "../configs.ts";
 import { fmtDate, hasDate, pace, plural, toLocalInput, useLoad, useUnsaved } from "../lib.ts";
 import { preflight } from "../preflight.ts";
@@ -59,7 +59,7 @@ function EditForm({ id, history, people, m, onDirty, onSaved, onResume }: EditPr
     groups: [{ name: "", num_targets: 0 }],
     template: sms ? undefined : template ? templateConfig(template) : c.template, page: page ? pageConfig(page) : c.page, smtp: sms ? undefined : profile ? profileConfig(profile) : c.smtp,
   };
-  const findings = receivers.length ? preflight(next, receivers, new Date()).filter((f) => f.level !== "info") : [];
+  const findings = receivers.length ? preflight(next, receivers, new Date(), !!boot.readCode).filter((f) => f.level !== "info") : [];
   const now = Date.now();
   const start = Math.max(now, queued && d.launch ? Date.parse(d.launch) : 0);
   const end = d.end ? Date.parse(d.end) : 0;

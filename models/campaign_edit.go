@@ -116,6 +116,11 @@ func UpdateCampaign(id int64, uid int64, u CampaignUpdate) error {
 		if err != nil {
 			return notFoundAs(err, ErrPageNotFound)
 		}
+		if p.Id != c.PageId {
+			if err := p.checkReadKey(); err != nil {
+				return err
+			}
+		}
 		c.Page, c.PageId = p, p.Id
 		columns["page_id"] = p.Id
 	}

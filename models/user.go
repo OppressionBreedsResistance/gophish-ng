@@ -186,6 +186,9 @@ func DeleteUser(id int64) error {
 	if err = DisableTwoFactor(id); err != nil {
 		return err
 	}
+	if err = deleteReadKeys(db, id); err != nil {
+		return err
+	}
 	if err = DeleteIMAP(id); err != nil {
 		return err
 	}

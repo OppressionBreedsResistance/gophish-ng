@@ -1,5 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
-import { api } from "../api.ts";
+import { api, boot } from "../api.ts";
 import { ConfigView, linkExample } from "../components/config-view.tsx";
 import { PeopleDialog, usePeople } from "../components/people.tsx";
 import { MailPreview, PagePreview } from "../components/preview.tsx";
@@ -89,7 +89,7 @@ function Wizard({ material, start, resumed, others }: { material: Material; star
     groups: d.groups.map((n) => ({ name: n, num_targets: byName(material.groups, n)?.num_targets ?? 0 })), recipients: recipients.people.length,
     template: !sms && template ? templateConfig(template) : undefined, page: page && pageConfig(page), smtp: !sms && profile ? profileConfig(profile) : undefined,
   };
-  const findings = preflight(config, recipients.people, new Date());
+  const findings = preflight(config, recipients.people, new Date(), !!boot.readCode);
   if (!recipients.ready) findings.splice(0, findings.length, ...findings.filter((f) => f.step !== "recipients"));
   if (d.later && !d.launch && !sms) findings.push({ level: "error", step: "sending", text: "Choose when sending starts." });
   if (d.spread && !d.end && !sms) findings.push({ level: "error", step: "sending", text: "Choose when sending ends." });
@@ -115,7 +115,7 @@ function Wizard({ material, start, resumed, others }: { material: Material; star
       ),
       run: async () => {
         // Time passes while the page is open, so the schedule is checked again.
-        const late = preflight(config, recipients.people, new Date()).find((f) => f.level === "error");
+        const late = preflight(config, recipients.people, new Date(), !!boot.readCode).find((f) => f.level === "error");
         if (late) throw new Error(late.text);
         id = (await api.campaigns.create({
           name: d.name.trim(), campaign_type: d.type, url: config.url, host_attachment: config.host_attachment, page: { name: d.page },

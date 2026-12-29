@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { api, boot, postForm } from "../api.ts";
 import { NewPassword } from "../components/password.tsx";
+import { ReadCode } from "../components/read-code.tsx";
 import { Connection, imapServer, leaveToConnect, SignIn, stillConnected, trimLogin } from "../components/sign-in.tsx";
 import { TwoFactor } from "../components/two-factor.tsx";
 import { errorText, fmtDate, hasDate, useLoad } from "../lib.ts";
@@ -55,6 +56,7 @@ function Account() {
       </form>
       <div class="stack">
       <TwoFactor />
+      <ReadCode />
       <section class="panel stack">
         <h2>API key</h2>
         <p>Gives full access to your account. Click to copy it.</p>

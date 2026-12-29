@@ -22,6 +22,7 @@ var upgradeMigrations = []int64{
 	20261228000000, // campaign_revisions
 	20261228100000, // two_factors, recovery_codes
 	20261228110000, // auth_type and oauth_* of smtp and imap, oauth_grants
+	20261230000000, // read_keys
 }
 
 // legacyTimeLayout is how mattn/go-sqlite3 stores time.Time values.

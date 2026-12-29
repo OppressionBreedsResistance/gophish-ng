@@ -31,11 +31,13 @@ To go back, stop the service, put the copied directory back and start it.
 
 ## From 1.0.0
 
-Nothing changes in the database. Check these before you replace the files:
+The database gets a new table when the new version starts, so make a copy first, as [above](#from-gophish-ng-0121). Check these before you replace the files:
 
 - **A proxy on another computer or in another container** has to be in `trusted_proxies`. One on the same computer and Cloudflare in front of the phishing server need nothing. See [Behind a proxy](configuration.md#behind-a-proxy).
 - **Reading `gophish.db` directly**, for example for a backup, takes the user that Gophish-NG runs as, its group, or `sudo`. Other users of the server lose access to it.
 - **Sending profiles for a mail server without encryption** don't send a password any more, unless the server is on the same computer. With the methods other than `LOGIN` this was the case before.
+- **Landing pages that save passwords** need a [read code](../user-guide/campaign-results.md#passwords). Until you create one in **Settings**, submissions are recorded without the passwords. Those saved by an earlier version stay readable as they are.
+- **Going back to an earlier version**: turn **Save passwords too** off on all pages first, because it would store new passwords as plain text.
 - **Templates with `range`, `template` or `block`** are refused, and so are archives with more than 100 MB of files.
 
 An existing installation keeps its files as they are, so do this once:

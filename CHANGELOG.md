@@ -4,6 +4,9 @@
 
 **Security**
 
+- Submitted passwords are stored encrypted. Reading them takes a read code, which only the user has and which is created in **Settings**. Landing pages can't save passwords without one.
+- Password fields outside of a form, hidden fields filled in by a script and data sent in an unusual form are not stored unless the page saves passwords.
+- What visitors send in the address of a page is kept out of the log.
 - The panel serves only its own scripts and icons without a login, not other files from `static/`.
 - Addresses of visitors are taken from proxy headers only if these come from a trusted proxy. The limit for signing in can't be avoided with them.
 - Limits for what one recipient can store, for templates, archives and imported websites, so that none of them can use up the memory.
@@ -19,6 +22,7 @@
 
 - New settings `trusted_proxies` for the panel and the phishing server. They are needed if a proxy runs on another computer or in another container.
 - `allowed_internal_hosts` no longer blocks the Internet.
+- **Export events** leaves passwords out unless you include them. New events in the API and in webhooks have them only in encrypted form.
 - `/api/import/group` answers 400 with the reason if the file can't be read.
 
 **Fixed**

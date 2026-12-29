@@ -24,6 +24,10 @@ Things to know:
 - After ten attempts with a wrong code, one more is allowed every two minutes.
 - The secret is stored in the gophish database, so protect the database file and its copies.
 
+## Read code for passwords
+
+Submitted passwords are stored encrypted. The read code, which you create in **Settings**, is needed to read them. Creating another one takes the password of your account. See [Campaign Results](campaign-results.md#passwords).
+
 ## Locking an account
 
 An admin can lock an account under **Users**. The user is signed out and their API key stops working until the account is unlocked. Their campaigns go on. Nobody can lock their own account, and one admin who can sign in always remains.

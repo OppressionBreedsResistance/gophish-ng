@@ -21,7 +21,7 @@ export function uniquePeople(people: Person[]): Person[] {
   return people.filter((p) => !seen.has(p.email.toLowerCase()) && seen.add(p.email.toLowerCase()));
 }
 
-export function preflight(c: CampaignConfig, people: Person[], now: Date): Check[] {
+export function preflight(c: CampaignConfig, people: Person[], now: Date, readCode: boolean): Check[] {
   const out: Check[] = [];
   const add = (level: Check["level"], step: Step, text: string) => void out.push({ level, step, text });
   const sms = c.campaign_type === "sms";
@@ -71,7 +71,10 @@ export function preflight(c: CampaignConfig, people: Person[], now: Date): Check
       if (missing && re.test(body + t.subject)) add("warn", "recipients", `The template uses the ${label}, but ${plural(missing, "recipient has", "recipients have")} none.`);
     }
   }
-  if (c.page?.capture_passwords) add("info", "message", "The page stores passwords in plain text.");
+  if (c.page?.capture_passwords) {
+    if (readCode) add("info", "message", "The page saves passwords. They are stored encrypted.");
+    else add("error", "message", "The page saves passwords, which takes a read code. Create one in Settings.");
+  }
   if (c.page && !c.page.capture_credentials && /<form/i.test(c.page.html)) add("info", "message", "The page has a form, but submitted data won't be saved.");
 
   if (!c.groups.length) add("error", "recipients", "Choose at least one group.");

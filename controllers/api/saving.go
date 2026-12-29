@@ -78,6 +78,9 @@ func saved(w http.ResponseWriter, err error) bool {
 	if errors.As(err, &models.NameInUseError{}) {
 		status = http.StatusConflict
 	}
+	if errors.Is(err, models.ErrNoReadKey) {
+		status = http.StatusBadRequest
+	}
 	JSONResponse(w, models.Response{Success: false, Message: err.Error()}, status)
 	return false
 }

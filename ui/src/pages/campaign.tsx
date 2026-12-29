@@ -6,8 +6,10 @@ import { CampaignEdit, ResumeDialog } from "../components/campaign-edit.tsx";
 import { type Bar, EventLanes, Funnel } from "../components/charts.tsx";
 import { ConfigView } from "../components/config-view.tsx";
 import { toCsv } from "../csv.ts";
+import { AskReadCode, ExportEvents, type Reader, useReader } from "../components/read-code.tsx";
 import { type Change, diffConfig } from "../diff.ts";
-import { download, fmtDate, fmtSeconds, isSecretField, matches, plural, useLoad } from "../lib.ts";
+import { download, fmtDate, fmtSeconds, matches, plural, useLoad } from "../lib.ts";
+import { type Details, detailsOf, exportEvents, hasPasswords, isPasswordOf, NOT_SAVED, type Passwords, sealedIds, withPasswords } from "../passwords.ts";
 import type { CampaignResults, ConfigHistory, Event, Result } from "../types.ts";
 import { Badge, Button, confirm, Dialog, Email, Head, Notice, Ready, SubHead, Table, Tabs, Text, toast } from "../ui.tsx";
 import { deleteCampaign } from "./campaigns.tsx";
@@ -27,6 +29,7 @@ export default function Campaign({ id }: { id: number }) {
   const [editing, setEditing] = useState(tab === "edit");
   const [unsaved, setUnsaved] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const reader = useReader(id);
   const status = load.data?.results.status;
   const live = status !== undefined && status !== "Completed";
   useEffect(() => {
@@ -58,7 +61,7 @@ export default function Campaign({ id }: { id: number }) {
               <Button kind="danger" icon="trash" onClick={() => void remove()}>Delete</Button>
             </>} />
           <Tabs value={tab} onValue={setTab} tabs={[{ key: "results", label: "Results" }, { key: "configuration", label: "Configuration" }, { key: "edit", label: unsaved ? <>Edit<span class="dot" title="Unsaved changes" /><span class="sr"> (unsaved changes)</span></> : "Edit" }]} />
-          {tab === "results" && <Results c={c} config={config} reload={load.reload} />}
+          {tab === "results" && <Results c={c} config={config} reader={reader} reload={load.reload} />}
           {tab === "configuration" && <Configuration history={config} onEdit={() => setTab("edit")} />}
           {editing && <div class="tab-body" hidden={tab !== "edit"}><CampaignEdit key={config.revisions.at(-1)?.id ?? 0} id={id} history={config} people={people} onDirty={setUnsaved} onResume={() => setResuming(true)} onSaved={async () => { await load.reload(); setTab("configuration"); }} /></div>}
           {resuming && <ResumeDialog id={id} history={config} unsaved={unsaved} onClose={() => setResuming(false)} onDone={async () => { setResuming(false); await load.reload(); }} />}
@@ -74,7 +77,8 @@ const REACHED = ["Email Sent", "Email Opened", "Clicked Link", "Submitted Data"]
 type Show = "" | "opened" | "clicked" | "submitted" | "waiting" | "unsent" | "failed" | "attachment" | "reported";
 const STEP: Partial<Record<Show, string>> = { opened: "Email Opened", clicked: "Clicked Link", submitted: "Submitted Data" };
 
-function Results({ c, config, reload }: { c: CampaignResults; config: ConfigHistory; reload: () => Promise<void> }) {
+function Results({ c, config, reader, reload }: { c: CampaignResults; config: ConfigHistory; reader: Reader; reload: () => Promise<void> }) {
+  const [exporting, setExporting] = useState(false);
   const sms = config.current.campaign_type === "sms";
   const people = c.results ?? [];
   const left = new Set(config.queue.not_queued);
@@ -114,11 +118,9 @@ function Results({ c, config, reload }: { c: CampaignResults; config: ConfigHist
   const chosen = people.filter(match);
   const listed = chosen.filter((r) => matches(text(r), q));
   const narrowed = show !== "" || q.trim() !== "";
-  const csv = (what: "results" | "timeline") => {
-    const emails = new Set(listed.map((r) => r.email));
-    const rows: object[] = what === "results" ? listed : narrowed ? events.filter((e) => emails.has(e.email)) : events;
-    download(toCsv(rows), `${c.name} - ${what === "results" ? "Results" : "Events"}${narrowed ? ` (${listed.length} people)` : ""}.csv`);
-  };
+  const csv = (what: string, rows: object[]) => download(toCsv(rows), `${c.name} - ${what}${narrowed ? ` (${listed.length} people)` : ""}.csv`);
+  const emails = new Set(listed.map((r) => r.email));
+  const theirs = narrowed ? events.filter((e) => emails.has(e.email)) : events;
   const smsList = async () => { const f = await api.campaigns.smsExport(c.id); download(f.blob, f.name); };
   const report = async (r: Result) => {
     if (await confirm({ title: "Mark as reported?", action: "Mark as reported", run: () => api.campaigns.report(c.id, r.id), body: <p>Use this when <span class="mono">{r.email}</span> reported the message some other way, for example by phone.</p> })) await reload();
@@ -136,16 +138,17 @@ function Results({ c, config, reload }: { c: CampaignResults; config: ConfigHist
       <MapSection people={people} />
       <div ref={table}><SubHead title="Recipients" actions={<>
         {(sms || people.some((r) => r.phone)) && <Button kind={sms ? "primary" : "plain"} icon="message" onClick={smsList}>Export SMS list</Button>}
-        <Button icon="download" disabled={!listed.length} onClick={() => csv("results")}>{narrowed ? `Export these ${listed.length.toLocaleString("en-GB")}` : "Export results"}</Button>
-        <Button icon="download" disabled={!listed.length} onClick={() => csv("timeline")}>{narrowed ? "Export their events" : "Export events"}</Button>
+        <Button icon="download" disabled={!listed.length} onClick={() => csv("Results", listed)}>{narrowed ? `Export these ${listed.length.toLocaleString("en-GB")}` : "Export results"}</Button>
+        <Button icon="download" disabled={!listed.length} onClick={() => (hasPasswords(theirs) ? setExporting(true) : csv("Events", theirs))}>{narrowed ? "Export their events" : "Export events"}</Button>
       </>} /></div>
+      {exporting && <ExportEvents missing={(read) => sealedIds(theirs, read).length} reader={reader} run={(read, include) => csv("Events", exportEvents(theirs, read, include))} onClose={() => setExporting(false)} />}
       <Table rows={chosen} id={(r) => r.id} search={text} query={[q, setQ]} placeholder="Search people" sort={["email", 1]}
         filters={<select aria-label="Show" value={show} onChange={(e) => setShow(e.currentTarget.value as Show)}>
           <option value="">Everyone</option>
           {!sms && <><option value="opened">Opened</option><option value="waiting">Waiting to be sent</option>{(left.size > 0 || show === "unsent") && <option value="unsent">Not sent, not queued</option>}<option value="failed">Sending failed</option></>}
           <option value="clicked">Clicked</option><option value="submitted">Submitted data</option>{(files || show === "attachment") && <option value="attachment">Ran attachment</option>}<option value="reported">Reported</option>
         </select>}
-        detail={(r) => <PersonEvents r={r} events={events} sms={sms} queued={!left.has(r.id)} />}
+        detail={(r) => <PersonEvents r={r} events={events} reader={reader} sms={sms} queued={!left.has(r.id)} />}
         columns={[
           { key: "status", title: "Status", class: "nowrap", sort: (r) => (r.status === "Error" ? -1 : REACHED.indexOf(r.status) + 1), cell: (r) => (sms && r.status === "Scheduled" ? <span class="soft">No reaction yet</span> : <Badge status={left.has(r.id) ? "Not queued" : r.status} />) },
           { key: "email", title: "Email address", sort: (r) => r.email, cell: (r) => <Email address={r.email} /> },
@@ -166,16 +169,7 @@ function MapSection({ people }: { people: Result[] }) {
   return on && WorldMap ? <section class="panel"><h2>Where clicks came from</h2><WorldMap.C results={people} /></section> : null;
 }
 
-interface Details { payload?: Record<string, string[]>; browser?: Record<string, string>; error?: string }
 const HIDDEN = ["rid", "keyname", "__original_url"];
-
-function parse(e: Event): Details {
-  try {
-    return e.details ? (JSON.parse(e.details) as Details) : {};
-  } catch {
-    return {};
-  }
-}
 
 function device(ua: string): string {
   const { os, browser, device: d } = UAParser(ua);
@@ -183,16 +177,23 @@ function device(ua: string): string {
   return parts.join(", ") || "Unknown device";
 }
 
-function PersonEvents({ r, events, sms, queued }: { r: Result; events: Event[]; sms: boolean; queued: boolean }) {
+function PersonEvents({ r, events, reader, sms, queued }: { r: Result; events: Event[]; reader: Reader; sms: boolean; queued: boolean }) {
   const [replay, setReplay] = useState<Details>();
+  const [asking, setAsking] = useState<{ id: string; then: (read: Passwords) => void }>();
+  /** Goes on with the passwords of a submission, after asking for the read code if needed. */
+  const unlock = async (d: Details, then: (read: Passwords) => void) => {
+    const id = d.sealed?.key ? d.sealed.id : "";
+    const read = id && !reader.passwords[id] ? await reader.read() : reader.passwords;
+    if (id && !read[id]) setAsking({ id, then });
+    else then(read);
+  };
   const own = events.filter((e) => e.email === r.email);
   return (
     <div class="stack">
       <div class="soft">Recipient ID <span class="mono">{r.id}</span>{r.ip && <>, last address <span class="mono">{r.ip}</span></>}{r.phone && !sms && <>, phone {r.phone}</>}</div>
       <ul class="events">
         {own.map((e, i) => {
-          const d = parse(e);
-          const fields = Object.entries(d.payload ?? {}).filter(([k]) => !HIDDEN.includes(k));
+          const d = detailsOf(e);
           const ua = d.browser?.["user-agent"];
           return (
             <li key={i} class={d.error ? "bad" : ""}>
@@ -201,8 +202,8 @@ function PersonEvents({ r, events, sms, queued }: { r: Result; events: Event[]; 
               {d.error && <div class="mono break">{d.error}</div>}
               {e.message === "Submitted Data" && (
                 <>
-                  <Fields fields={fields} />
-                  <Button icon="play" onClick={() => setReplay(d)}>Replay submitted data</Button>
+                  <Fields d={d} read={reader.passwords} unlock={(then) => unlock(d, then)} />
+                  <Button icon="play" onClick={() => unlock(d, (read) => setReplay(withPasswords(d, read)))}>Replay submitted data</Button>
                 </>
               )}
             </li>
@@ -212,20 +213,24 @@ function PersonEvents({ r, events, sms, queued }: { r: Result; events: Event[]; 
         {!sms && queued && ["Scheduled", "Retrying"].includes(r.status) && <li>{r.status === "Retrying" ? "Next attempt" : "Planned for"} {fmtDate(r.send_date)}</li>}
         {!own.length && (sms || r.status !== "Scheduled") && <li>Nothing recorded yet</li>}
       </ul>
+      {asking && <AskReadCode ids={[asking.id]} reader={reader} onRead={(read) => { setAsking(undefined); asking.then(read); }} onClose={() => setAsking(undefined)} />}
       {replay && <ReplayDialog details={replay} onClose={() => setReplay(undefined)} />}
     </div>
   );
 }
 
 /** Submitted values. Passwords stay hidden until asked for, because results are often shown to others. */
-function Fields({ fields }: { fields: [string, string[]][] }) {
+function Fields({ d, read, unlock }: { d: Details; read: Passwords; unlock: (then: () => void) => Promise<void> }) {
   const [show, setShow] = useState(false);
+  const fields = Object.entries(withPasswords(d, read).payload ?? {}).filter(([k]) => !HIDDEN.includes(k)).map(([k, v]) => [k, [v].flat().join(", ")] as const);
   if (!fields.length) return null;
-  const text = (k: string, v: string[]) => { const s = [v].flat().join(", "); return show || !s || !isSecretField(k) ? s : <span title="Hidden">••••••••</span>; };
+  const lost = !!d.sealed && !d.sealed.key;
+  const hides = (k: string, v: string) => isPasswordOf(d, k) && !!v && !(lost && v === NOT_SAVED);
   return (
     <>
-      <table class="payload"><tbody>{fields.map(([k, v]) => <tr key={k}><td>{k}</td><td class="mono">{text(k, v)}</td></tr>)}</tbody></table>
-      {fields.some(([k, v]) => isSecretField(k) && [v].flat().join("")) && <Button icon="eye" onClick={() => setShow(!show)}>{show ? "Hide passwords" : "Show passwords"}</Button>}{" "}
+      <table class="payload"><tbody>{fields.map(([k, v]) => <tr key={k}><td>{k}</td><td class="mono">{hides(k, v) && !show ? <span title="Hidden">••••••••</span> : v}</td></tr>)}</tbody></table>
+      {lost && <p class="soft">What may be a password is only saved if the landing page is set to save passwords and you have a read code.</p>}
+      {fields.some(([k, v]) => hides(k, v)) && <Button icon="eye" onClick={() => (show ? setShow(false) : unlock(() => setShow(true)))}>{show ? "Hide passwords" : "Show passwords"}</Button>}{" "}
     </>
   );
 }
@@ -238,7 +243,7 @@ function ReplayDialog({ details, onClose }: { details: Details; onClose: () => v
     const form = Object.assign(document.createElement("form"), { method: "POST", action: url, target: "_blank" });
     for (const [name, values] of Object.entries(payload)) {
       if (HIDDEN.includes(name)) continue;
-      for (const value of [values].flat()) form.append(Object.assign(document.createElement("input"), { type: "hidden", name, value }));
+      for (const value of [values].flat()) if (value !== NOT_SAVED) form.append(Object.assign(document.createElement("input"), { type: "hidden", name, value }));
     }
     document.body.append(form);
     form.submit();

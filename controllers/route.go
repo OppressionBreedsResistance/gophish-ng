@@ -150,6 +150,7 @@ func (as *AdminServer) registerRoutes() {
 	router.HandleFunc("/logout", mid.Use(as.Logout, mid.RequireLogin))
 	router.HandleFunc("/reset_password", mid.Use(as.ResetPassword, mid.RequireLogin))
 	router.HandleFunc("/settings", mid.Use(as.Settings, mid.RequireLogin))
+	router.HandleFunc("/settings/read_code{use:(?:/use)?}", mid.Use(as.ReadCode, mid.RequireLogin)).Methods(http.MethodPost)
 	router.HandleFunc("/settings/two_factor/{action:start|enable|codes|disable}", mid.Use(as.TwoFactor, mid.RequireLogin)).Methods(http.MethodPost)
 	router.HandleFunc("/oauth/callback", mid.Use(as.OAuthCallback, mid.RequireLogin))
 	// The pages of the panel, drawn in the browser by the code in ui/
@@ -226,9 +227,12 @@ type bootData struct {
 	Title   string `json:"title"`
 	// TwoFactor and RecoveryCodes are about the user's two-factor
 	// authentication.
-	TwoFactor     bool          `json:"twoFactor"`
-	RecoveryCodes int64         `json:"recoveryCodes"`
-	Flashes       []interface{} `json:"flashes"`
+	TwoFactor     bool  `json:"twoFactor"`
+	RecoveryCodes int64 `json:"recoveryCodes"`
+	// ReadCode is when the user's latest code for submitted passwords was
+	// created.
+	ReadCode string        `json:"readCode"`
+	Flashes  []interface{} `json:"flashes"`
 }
 
 // appPage returns the handler for a page of the panel. The content is drawn in
@@ -250,6 +254,7 @@ func appPage(title string) http.HandlerFunc {
 			Flashes: session.Flashes(),
 
 			TwoFactor: user.TwoFactorEnabled,
+			ReadCode:  readCodeCreated(user.Id),
 		}
 		if user.TwoFactorEnabled {
 			if boot.RecoveryCodes, err = models.RecoveryCodesLeft(user.Id); err != nil {

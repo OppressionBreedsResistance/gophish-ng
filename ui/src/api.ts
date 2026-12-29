@@ -1,3 +1,4 @@
+import type { Passwords } from "./passwords.ts";
 import type * as T from "./types.ts";
 
 export interface Boot {
@@ -9,6 +10,8 @@ export interface Boot {
   twoFactor: boolean;
   /** How many recovery codes are left. */
   recoveryCodes: number;
+  /** When the code for submitted passwords was created, or empty. */
+  readCode: string;
   flashes: { Type: string; Message: string }[] | null;
 }
 
@@ -106,6 +109,7 @@ export const api = {
     resume: (id: number, o: object) => call<{ data: { queued: number } }>("POST", `/campaigns/${id}/resume`, o),
     remove: (id: number) => call<unknown>("DELETE", `/campaigns/${id}`),
     report: (id: number, rid: string) => call<unknown>("POST", `/campaigns/${id}/results/${rid}/report`),
+    passwords: (id: number, code: string) => call<{ passwords: Passwords; locked: number }>("POST", `/campaigns/${id}/passwords`, { code }),
     smsExport: async (id: number) => {
       const res = await send("GET", `/campaigns/${id}/sms-export`);
       const name = res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1];

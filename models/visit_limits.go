@@ -52,6 +52,7 @@ func (v *visitCounter) add(rid string, size int) (event, payload bool) {
 // createVisit creates the event for something the recipient did. Beyond the
 // limits it isn't stored, but still returned to change the status.
 func (r *Result) createVisit(status string, details EventDetails) (*Event, error) {
+	r.protect(&details)
 	b, err := json.Marshal(details)
 	if err != nil {
 		return nil, err
@@ -61,7 +62,7 @@ func (r *Result) createVisit(status string, details EventDetails) (*Event, error
 		return &Event{CampaignId: r.CampaignId, Email: r.Email, Message: status, Time: time.Now().UTC()}, nil
 	}
 	if !payload {
-		details.Payload = nil
+		details.Payload, details.Sealed = nil, nil
 	}
 	return r.createEvent(status, details)
 }

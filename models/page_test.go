@@ -20,6 +20,8 @@ func (s *ModelsSuite) TestPostPage(c *check.C) {
 		HTML:        html,
 		RedirectURL: "http://example.com",
 	}
+	defer clearReadKeys()
+	newReadKey(c, 0)
 	// Check the capturing credentials and passwords
 	p.CaptureCredentials = true
 	p.CapturePasswords = true

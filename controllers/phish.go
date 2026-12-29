@@ -418,7 +418,7 @@ func (ps *PhishingServer) registerRoutes() {
 	phishHandler = noCacheMiddleware(phishHandler)
 
 	// Setup logging
-	phishHandler = handlers.CombinedLoggingHandler(log.Writer(), phishHandler)
+	phishHandler = mid.LogOnly(models.RecipientParameter)(handlers.CombinedLoggingHandler(log.Writer(), phishHandler))
 	ps.server.Handler = phishHandler
 }
 
@@ -508,7 +508,7 @@ func parseForm(r *http.Request) error {
 		if err != nil {
 			// Keep what arrived if the rest is missing.
 			if !errors.Is(err, io.EOF) {
-				log.Warn(err)
+				log.Warn("a visitor sent a form that is not complete")
 			}
 			break
 		}
@@ -763,8 +763,9 @@ func (ps *PhishingServer) TransparencyHandler(w http.ResponseWriter, r *http.Req
 func setupContext(r *http.Request) (*http.Request, error) {
 	err := parseForm(r)
 	if err != nil {
-		log.Error(err)
-		return r, err
+		// The error may contain a part of what was typed
+		log.Warn("a visitor sent a form that can't be read")
+		return r, ErrInvalidRequest
 	}
 	// The one in the link counts, as for the Turnstile challenge
 	rid := r.URL.Query().Get(models.RecipientParameter)

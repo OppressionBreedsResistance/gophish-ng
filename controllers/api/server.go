@@ -71,6 +71,7 @@ func (as *Server) registerRoutes() {
 	router.HandleFunc("/campaigns/{id:[0-9]+}/complete", as.CampaignComplete)
 	router.HandleFunc("/campaigns/{id:[0-9]+}/sms-export", as.CampaignSMSExport)
 	router.HandleFunc("/campaigns/{id:[0-9]+}/config", as.CampaignConfig)
+	router.HandleFunc("/campaigns/{id:[0-9]+}/passwords", as.CampaignPasswords).Methods(http.MethodPost)
 	router.HandleFunc("/campaigns/{id:[0-9]+}/resume", as.CampaignResume)
 	router.HandleFunc("/campaigns/{id:[0-9]+}/results/{rid:[a-zA-Z0-9]+}/report", as.CampaignReportResult)
 	router.HandleFunc("/groups/", as.Groups)

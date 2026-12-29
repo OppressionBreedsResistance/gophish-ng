@@ -99,6 +99,8 @@ type Event struct {
 type EventDetails struct {
 	Payload url.Values        `json:"payload"`
 	Browser map[string]string `json:"browser"`
+	// Sealed are the passwords, which are only stored encrypted
+	Sealed *Sealed `json:"sealed,omitempty"`
 }
 
 // EventError is a struct that wraps an error that occurs when sending an
@@ -588,6 +590,9 @@ func PostCampaign(c *Campaign, uid int64) error {
 		return ErrPageNotFound
 	} else if err != nil {
 		log.Error(err)
+		return err
+	}
+	if err := p.checkReadKey(); err != nil {
 		return err
 	}
 	c.Page = p

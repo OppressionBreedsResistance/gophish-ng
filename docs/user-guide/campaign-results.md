@@ -30,4 +30,24 @@ Of each submission, the first 64 kB are stored. For one recipient there are up t
 
 When the list is narrowed by a search or a filter, the first two export only the people shown. The filter is part of the page address, so it can be bookmarked.
 
-Submitted passwords are hidden on the page until you choose **Show passwords**. The exports contain them.
+If the campaign recorded passwords, **Export events** asks whether to include them. Without them, the file is complete except for `(hidden)` in their place. With them, it contains the passwords as plain text, so keep it somewhere safe.
+
+## Passwords
+
+A landing page saves what people submit, except passwords. To save those as well, for example for a password audit agreed with the client, choose **Save passwords too** on the landing page.
+
+Passwords are stored encrypted, and reading them takes your **read code**:
+
+1. Create the code under **Settings**, or when you first choose **Save passwords too**. It is shown once, so save it in your password manager. The code is used from the moment you confirm that you saved it.
+2. In the results, **Show passwords**, **Replay submitted data** and the export with passwords ask for the code. It is remembered until you leave or reload the page.
+
+The server has only the key for encrypting. So a copy of the database, or of the whole disk, doesn't reveal the passwords in it. Someone in control of the running server could still see new ones as they are submitted, and the code when you enter it.
+
+- **Without the code, the passwords can't be read by anybody.** All other results stay available.
+- You can create a new code at any time, for example for each client. Passwords saved before still take the earlier code.
+- The code belongs to your account. Other users of the panel have their own.
+- Whatever may be a password is encrypted: password fields, fields with a name like one, hidden fields that a script filled in, and fields that are not on the page. Other fields are stored as they are, so a password that someone types into the field for the login is too.
+- If the page doesn't save passwords, these fields are not stored and the results say `(not saved)`. An exception are ordinary fields that a script adds under a name of its own.
+- Webhooks get the names of the encrypted fields that are on the page, but not what was typed.
+- The access log of Gophish-NG leaves out what is sent in the address of a page. Forms don't send it that way, but a script could, and then a proxy in front, such as nginx, may log it.
+- The API returns the passwords of a campaign for `POST /api/campaigns/<id>/passwords` with `{"code": "<read code>"}`, by the `id` in the `sealed` part of each event.

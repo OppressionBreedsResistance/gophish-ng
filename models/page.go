@@ -142,8 +142,21 @@ func PutPage(p *Page) error {
 	return savePage(p)
 }
 
+// checkReadKey makes sure that passwords can be encrypted if the page saves
+// them.
+func (p *Page) checkReadKey() error {
+	if !p.CapturePasswords {
+		return nil
+	}
+	_, err := LatestReadKey(p.UserId)
+	return err
+}
+
 func savePage(p *Page) error {
 	if err := p.Validate(); err != nil {
+		return err
+	}
+	if err := p.checkReadKey(); err != nil {
 		return err
 	}
 	err := db.Transaction(func(tx *gorm.DB) error {
