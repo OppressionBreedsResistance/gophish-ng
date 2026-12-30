@@ -21,8 +21,8 @@ const complete = (c: CompletionContext) => {
   return m ? { from: m.from, options: VARIABLES.map(([label, detail]) => ({ label, detail, type: "variable" })) } : null;
 };
 const colors = syntaxHighlighting(HighlightStyle.define([
-  { tag: tags.tagName, color: "var(--accent)" }, { tag: tags.attributeName, color: "var(--ink-2)" }, { tag: tags.attributeValue, color: "var(--code-value)" },
-  { tag: [tags.comment, tags.angleBracket], color: "var(--ink-3)" }, { tag: [tags.keyword, tags.propertyName], color: "var(--accent)" }, { tag: [tags.string, tags.number], color: "var(--code-value)" },
+  { tag: tags.tagName, color: "var(--code-tag)" }, { tag: tags.attributeName, color: "var(--ink-2)" }, { tag: tags.attributeValue, color: "var(--code-value)" },
+  { tag: [tags.comment, tags.angleBracket], color: "var(--ink-3)" }, { tag: [tags.keyword, tags.propertyName], color: "var(--code-tag)" }, { tag: [tags.string, tags.number], color: "var(--code-value)" },
 ]));
 
 // Marks changes that came from the visual editor, which must not be sent back.

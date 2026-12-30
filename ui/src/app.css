@@ -7,37 +7,95 @@
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-ext-400.css";
 
+/* light-dark(light, dark). The red theme below replaces what it needs. test/theme.test.ts checks the contrast. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f1f4f5, #0b161b);
+  --bg: light-dark(#f5f5f3, #0b161b);
   --surface: light-dark(#fff, #12222a);
-  --raised: light-dark(#f7f9f9, #182b34);
-  --line: light-dark(#d8e0e2, #263b45);
-  --field: light-dark(#7b8d95, #66808a);
-  --ink: light-dark(#12232b, #e7eff1);
-  --ink-2: light-dark(#40555e, #b3c4ca);
-  --ink-3: light-dark(#5a6f78, #8fa5ad);
-  --accent: light-dark(#0b5f6b, #5cbac6);
-  --accent-strong: light-dark(#084a54, #7bccd6);
+  --raised: light-dark(#faf9f7, #182b34);
+  --line: light-dark(#dedcd8, #263b45);
+  --field: light-dark(#85827c, #66808a);
+  --ink: light-dark(#1d2224, #e7eff1);
+  --ink-2: light-dark(#4a4e50, #b3c4ca);
+  --ink-3: light-dark(#5e6164, #8fa5ad);
+  --accent: light-dark(#0a6f80, #5cbac6);
+  --accent-strong: light-dark(#075664, #7bccd6);
   --on-accent: light-dark(#fff, #08181d);
-  --accent-soft: light-dark(#e1eff1, #17353e);
+  --accent-soft: light-dark(#e0eff1, #17353e);
+  --code-tag: light-dark(#086373, #5cbac6);
   --code-value: light-dark(#96480f, #e6a878);
-  --ok: light-dark(#1c6b41, #6fcb98);
+  --code-selection: light-dark(color-mix(in srgb, var(--code-tag) 14%, transparent), color-mix(in srgb, var(--code-tag) 12%, transparent));
+  --ok: light-dark(#13583d, #96e3b4);
   --ok-soft: light-dark(#e4f3ea, #15342a);
-  --warn: light-dark(#7d4b00, #ecbd6b);
+  --warn: light-dark(#975c00, #ecbd6b);
   --warn-soft: light-dark(#fdf1d8, #372b14);
-  --bad: light-dark(#a8231b, #f2938b);
+  --bad: light-dark(#951613, #f0837b);
   --bad-soft: light-dark(#fbe9e7, #3c1f1e);
-  --mark: light-dark(#0b7684, #4fb0bd);
-  --shadow: 0 12px 40px rgb(6 20 26 / .28);
+  --mark: light-dark(#0a6f80, #4fb0bd);
+  --link-line: transparent;
+  --shadow: 0 12px 40px light-dark(rgb(40 36 30 / .2), rgb(6 20 26 / .28));
+  --backdrop: light-dark(rgb(40 36 30 / .45), rgb(6 20 26 / .5));
+  /* The side bar, and the page behind the sign-in form. */
+  --side: light-dark(#ebeae6, #0e2a33);
+  --side-top: light-dark(#ebeae6, #0e2a33);
+  --side-ink: light-dark(#43474a, #c4d5da);
+  --side-ink-2: light-dark(#5d6063, #8ba4ad);
+  --side-strong: light-dark(#1d2224, #fff);
+  --side-logo: light-dark(#5d6063, #9db6be);
+  --side-hover: light-dark(#e0deda, #173944);
+  --side-active: light-dark(#fff, #1f4855);
+  --side-mark: light-dark(#0a6f80, #1f4855);
+  --side-line: light-dark(#d6d4cf, #1f3f4a);
+  --side-accent: light-dark(#0a6f80, #7bccd6);
+  --icon: #0e2a33;
+  --hook: #f0643c;
   --sans: "IBM Plex Sans", system-ui, sans-serif;
   /* Monospace for addresses and links: l, 1 and I have to look different. */
   --mono: "IBM Plex Mono", ui-monospace, monospace;
-  --side: #0e2a33;
   --radius: 8px;
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+/* The bright red is only in the frame: behind the logo, at the current page and when signing in. In the
+   pages red still means an error or deleting, so the main buttons and the charts are graphite. */
+:root[data-theme="red"] {
+  color-scheme: light;
+  --bg: #f2f2f2;
+  --raised: #f8f7f7;
+  --line: #dddbdb;
+  --field: #7a7a7a;
+  --ink: #272727;
+  --ink-2: #424141;
+  --ink-3: #616060;
+  --accent: #272727;
+  --accent-strong: #424141;
+  --accent-soft: #e6e4e4;
+  --code-tag: #2f5597;
+  --ok: #1c6b41;
+  --warn: #9a5e06;
+  --bad: #991c17;
+  --bad-soft: #fce9e9;
+  --mark: #424141;
+  /* The accent is as dark as the text, so links in tables need a line. */
+  --link-line: var(--field);
+  --shadow: 0 12px 40px rgb(12 12 12 / .22);
+  --backdrop: rgb(12 12 12 / .55);
+  --side: #0c0c0c;
+  --side-top: #e22723;
+  --side-ink: #d0cece;
+  --side-ink-2: #9b9898;
+  --side-strong: #fff;
+  --side-logo: #fff;
+  --side-hover: #1f1e1e;
+  --side-active: #2b2a2a;
+  --side-mark: #e22723;
+  --side-line: #2f2d2d;
+  --side-accent: #fff;
+  --icon: #e22723;
+  --hook: #0c0c0c;
+}
+:root[data-theme="red"] .side { color-scheme: dark; }
+:root[data-theme="red"] .auth { border-top: 10px solid var(--side-top); }
 
 *, ::before, ::after { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
@@ -62,29 +120,36 @@ html { scroll-padding: 60px 0 80px; }
 
 /* Frame */
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
-.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--side); color: #c4d5da; color-scheme: dark; --accent: #7bccd6; }
-.side-top { padding: 18px 16px 14px; display: flex; justify-content: space-between; }
+.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--side); color: var(--side-ink); --accent: var(--side-accent); }
+.side-top { padding: 18px 16px 14px; display: flex; justify-content: space-between; background: var(--side-top); }
 .side-top .btn { display: none; }
-.logo { display: flex; align-items: center; gap: 10px; color: #9db6be; font-size: 20px; letter-spacing: -.02em; text-decoration: none; }
-.logo b { color: #fff; font-weight: 600; }
-.logo .mark { color: #fff; display: flex; }
+.logo { display: flex; align-items: center; gap: 10px; color: var(--side-logo); font-size: 20px; letter-spacing: -.02em; text-decoration: none; }
+.logo b { color: var(--side-strong); font-weight: 600; }
+.logo .mark { color: var(--side-strong); display: flex; }
 .logo .mark svg { height: 32px; }
+.logo .mark path:last-child { stroke: var(--hook); }
 .side nav { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 8px 10px; overflow-y: auto; }
-.side nav h2 { font-size: 13px; font-weight: 500; color: #8ba4ad; padding: 0 10px 4px; }
+.side nav h2 { font-size: 13px; font-weight: 500; color: var(--side-ink-2); padding: 0 10px 4px; }
 .side nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
-.side nav a:hover { background: #173944; color: #fff; }
-.side nav a[aria-current] { background: #1f4855; color: #fff; font-weight: 500; }
+.side nav a:hover { background: var(--side-hover); color: var(--side-strong); }
+.side nav a[aria-current] { background: linear-gradient(to right, var(--side-mark) 3px, var(--side-active) 3px); color: var(--side-strong); font-weight: 500; }
 .side-end { margin-top: auto; }
-.side-user { display: flex; align-items: center; gap: 8px; padding: 10px 12px 12px 20px; border-top: 1px solid #1f3f4a; }
+.side-user { display: flex; align-items: center; gap: 8px; padding: 10px 12px 12px 20px; border-top: 1px solid var(--side-line); }
 .side-user > span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .side .btn.quiet { color: inherit; }
-.side .btn.quiet:hover { background: #1f4855; color: #fff; }
+.side .btn.quiet:hover, .theme:hover { background: var(--side-active); color: var(--side-strong); }
+.side .side-top .btn.quiet { color: var(--side-strong); }
+/* The list lies unseen over its icon. */
+.theme { position: relative; display: grid; place-items: center; width: 34px; height: 32px; border-radius: 6px; }
+.theme:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme select { position: absolute; inset: 0; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.theme option { background: var(--side); color: var(--side-strong); }
 main { padding: 28px 32px 64px; max-width: 1440px; width: 100%; display: flex; flex-direction: column; gap: 20px; }
 
 .head { display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: end; }
 .head > div:first-child { min-width: 0; }
 .head .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; color: var(--ink-2); }
-.back { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 6px -4px; text-decoration: none; }
+.back { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 6px -4px; }
 .back .icon { transform: rotate(180deg); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -158,7 +223,9 @@ th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 14px; }
 th, td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:not(.detail):hover { background: var(--raised); }
-td a { font-weight: 500; text-decoration: none; } td a:hover { text-decoration: underline; }
+td a { font-weight: 500; }
+td a, .back { text-decoration: underline; text-decoration-color: var(--link-line); text-underline-offset: 3px; }
+td a:hover, .back:hover { text-decoration-color: currentColor; }
 .sort { border: 0; background: none; padding: 0; font-weight: 500; cursor: pointer; display: inline-flex; gap: 5px; }
 /* Lists: one line per row, and a header that stays in view. */
 .list td { padding-block: 5px; height: 40px; }
@@ -195,7 +262,7 @@ td a { font-weight: 500; text-decoration: none; } td a:hover { text-decoration: 
 dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 dialog[open] { display: flex; flex-direction: column; }
 dialog.large { width: min(1100px, calc(100vw - 32px)); height: calc(100dvh - 48px); }
-dialog::backdrop { background: rgb(6 20 26 / .5); }
+dialog::backdrop { background: var(--backdrop); }
 dialog > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 12px 14px 20px; border-bottom: 1px solid var(--line); }
 dialog > header h2 { overflow-wrap: anywhere; }
 dialog > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
@@ -286,10 +353,19 @@ dialog.large .dialog-body { align-content: stretch; }
 .editor .notice { margin: 12px; }
 .code { flex: 1; min-height: 0; } .code .cm-editor { height: 100%; font-size: 14px; background: var(--surface); color: var(--ink); }
 .code .cm-scroller { font-family: var(--mono); } .code .cm-gutters { background: var(--raised); color: var(--ink-3); border-color: var(--line); }
-.code .cm-activeLine, .code .cm-activeLineGutter { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.code .cm-activeLine, .code .cm-activeLineGutter { background: color-mix(in srgb, var(--code-tag) 6%, transparent); }
 .code .cm-cursor { border-color: var(--ink); } .code .cm-editor.cm-focused { outline: none; }
-.code .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 25%, transparent) !important; }
+.code .cm-selectionBackground { background: var(--code-selection) !important; }
 .code .cm-tooltip, .code .cm-panels { background: var(--surface); color: var(--ink); border-color: var(--line); }
+/* The editor brings colours for a light page only. */
+.code .cm-button { background: var(--surface) none; color: var(--ink); border: 1px solid var(--field); } .code .cm-button:hover { background: var(--raised) none; }
+.code .cm-textfield { background: var(--surface); color: var(--ink); border-color: var(--field); }
+.code .cm-selectionMatch { background: none; box-shadow: inset 0 0 0 1px var(--field); }
+.code .cm-searchMatch { background: color-mix(in srgb, var(--warn) 10%, transparent); box-shadow: inset 0 0 0 1px var(--warn); }
+.code .cm-searchMatch-selected { background: color-mix(in srgb, var(--warn) 18%, transparent); box-shadow: inset 0 0 0 2px var(--warn); }
+.code .cm-focused .cm-matchingBracket { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.code .cm-foldPlaceholder { background: var(--raised); color: var(--ink-2); border-color: var(--field); }
+.code .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--code-tag); color: var(--on-accent); }
 .mail, .visual { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .mail-head { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 3px 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .mail-head dt { color: var(--ink-3); }
@@ -334,7 +410,7 @@ dialog.large .dialog-body { align-content: stretch; }
 .auth { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--side); }
 .auth form { width: min(380px, 100%); display: grid; gap: 16px; background: var(--surface); padding: 32px; border-radius: 14px; }
 .auth .brand { display: flex; align-items: center; gap: 12px; font-size: 26px; letter-spacing: -.02em; color: var(--ink-3); margin-bottom: 6px; }
-.auth .brand b { font-weight: 600; color: var(--ink); } .auth .brand img { width: 48px; }
+.auth .brand b { font-weight: 600; color: var(--ink); } .auth .brand svg { width: 48px; } .auth .brand rect { fill: var(--icon); } .auth .brand path:last-child { stroke: var(--hook); }
 .auth .btn { min-height: 42px; }
 
 @media (max-width: 900px) {

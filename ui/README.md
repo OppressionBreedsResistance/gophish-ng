@@ -16,4 +16,6 @@ npm run build   # before committing
 - `src/api.ts` has every API call, `src/ui.tsx` the shared controls, `src/app.css` all styles.
 - The server only allows scripts from `/ui` (Content-Security-Policy). Don't add inline scripts or files from
   other sites.
+- Colours are variables at the top of `src/app.css`: `light-dark()` for the light and the dark theme, and a block of
+  its own for the red one. `test/theme.test.ts` fails if a pair of them is too hard to read.
 - `brand/` has the logo and its alternatives.

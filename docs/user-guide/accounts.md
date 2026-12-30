@@ -28,6 +28,10 @@ Things to know:
 
 Submitted passwords are stored encrypted. The read code, which you create in **Settings**, is needed to read them. Creating another one takes the password of your account. See [Campaign Results](campaign-results.md#passwords).
 
+## Theme
+
+The icon next to your name at the bottom of the side bar opens the list of themes: **System** follows your computer, **Light**, **Dark** and **Red** stay as chosen. The choice is kept in the browser, so it also applies to the sign-in page.
+
 ## Locking an account
 
 An admin can lock an account under **Users**. The user is signed out and their API key stops working until the account is unlocked. Their campaigns go on. Nobody can lock their own account, and one admin who can sign in always remains.

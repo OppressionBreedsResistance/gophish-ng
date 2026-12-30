@@ -1,1 +1,1 @@
-var e=localStorage.getItem("gophish.theme");(e==="light"||e==="dark")&&(document.documentElement.dataset.theme=e);
+var e=localStorage.getItem("gophish.theme");e&&e!=="system"&&(document.documentElement.dataset.theme=e);

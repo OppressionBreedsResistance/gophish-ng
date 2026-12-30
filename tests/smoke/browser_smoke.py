@@ -663,6 +663,43 @@ with sync_playwright() as p:
         page.get_by_text("was removed on").wait_for()
         go("/groups")
         check("O5 only the chosen group is deleted", page.get_by_role("link", name="Test people", exact=True).count() == 0 and page.get_by_role("link", name="Other client", exact=True).count() == 1)
+
+        # P. Themes
+        theme = page.get_by_label("Theme", exact=True)
+        check("P1 the themes are listed by name", theme.locator("option").all_inner_texts() == ["System", "Light", "Dark", "Red"], str(theme.locator("option").all_inner_texts()))
+        unreadable = r"""() => {
+            const parts = (c) => c.match(/[\d.]+/g).map(Number);
+            const light = (c) => parts(c).slice(0, 3).map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+            return [...document.querySelectorAll('.cm-search .cm-textfield, .cm-search .cm-button')].map((el) => {
+                const s = getComputedStyle(el), [hi, lo] = [light(s.color), light(s.backgroundColor)].sort((a, b) => b - a);
+                return {name: el.name, ratio: (hi + .05) / (lo + .05), image: s.backgroundImage, solid: parts(s.backgroundColor).length === 3};
+            }).filter((x) => x.ratio < 4.5 || x.image !== 'none' || !x.solid);
+        }"""
+        go("/templates")
+        page.locator("tbody a").first.click()
+        for name in ("Light", "Dark", "Red"):
+            theme.select_option(label=name)
+            page.locator(".cm-content").click()
+            page.keyboard.press("Control+f")
+            check(f"P2 {name}: the search in the editor is readable", page.locator(".cm-search .cm-button").count() > 3 and not page.evaluate(unreadable), str(page.evaluate(unreadable)))
+            shot(f"36-editor-{name.lower()}", False)
+        page.reload()
+        page.wait_for_selector("h1")
+        black = "rgb(12, 12, 12)"
+        check("P3 the chosen theme stays", theme.input_value() == "red" and page.locator(".side").evaluate("el => getComputedStyle(el).backgroundColor") == black)
+        for path, name in (("/", "37-dashboard-red"), ("/settings", "38-settings-red"), ("/groups", "39-groups-red"), ("/users", "40-users-red"), ("/webhooks", "41-webhooks-red"), ("/campaigns/new", "42-wizard-red")):
+            go(path)
+            shot(name)
+        page.goto(ADMIN + "/logout")
+        page.wait_for_selector("#username")
+        check("P4 it also applies when signing in", page.locator(".auth").evaluate("el => getComputedStyle(el).backgroundColor") == black)
+        shot("43-login-red")
+        page.fill("#username", "admin")
+        page.fill("#password", PW2)
+        page.click("button[type=submit]")
+        page.wait_for_url(ADMIN + "/")
+        theme.select_option(label="System")
+        check("P5 System follows the computer again", page.evaluate("document.documentElement.dataset.theme === undefined"))
         check("M1 no errors in the browser console", not errors, "\n".join(errors[:10]))
     except Exception as e:  # noqa: BLE001 - report where the run stopped
         line = next((f.lineno for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename == __file__), 0)

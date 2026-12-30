@@ -19,6 +19,7 @@ import menu from "lucide-static/icons/menu.svg";
 import message from "lucide-static/icons/message-square.svg";
 import monitor from "lucide-static/icons/monitor.svg";
 import moon from "lucide-static/icons/moon.svg";
+import palette from "lucide-static/icons/palette.svg";
 import pencil from "lucide-static/icons/pencil.svg";
 import play from "lucide-static/icons/play.svg";
 import plus from "lucide-static/icons/plus.svg";
@@ -42,6 +43,6 @@ import x from "lucide-static/icons/x.svg";
 
 export const icons = {
   archive, book, check, chevron, circleCheck, copy, download, error, eye, file, flag, globe, home, info, lock, logout, mail, menu, message,
-  monitor, moon, pencil, play, plus, refresh, send, server, settings, stop, sun, swap, target, trash, unlock, upload, user, userX, users, warn, webhook, x,
+  monitor, moon, palette, pencil, play, plus, refresh, send, server, settings, stop, sun, swap, target, trash, unlock, upload, user, userX, users, warn, webhook, x,
 };
 export type IconName = keyof typeof icons;

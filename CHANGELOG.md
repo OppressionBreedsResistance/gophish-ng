@@ -5,6 +5,7 @@
 **New**
 
 - **Remove personal data** makes the recipients of a completed campaign anonymous and keeps the statistics.
+- A **Red** theme, and a list to choose the theme by name instead of a button that goes through them. The light theme has a light side bar, warmer greys, and warnings and errors that are easier to tell apart.
 
 **Security**
 
@@ -33,6 +34,7 @@
 
 **Fixed**
 
+- The search in the HTML editor (Ctrl+F) was unreadable in the dark theme.
 - Deleting a campaign fails with a message if its hosted attachments can't be deleted. Before, they were left behind without one.
 - Large forms are recorded with their first 64 kB. Above 10 MB, they weren't recorded at all.
 - People imported from a CSV file through the API don't get missing values from the row before.
