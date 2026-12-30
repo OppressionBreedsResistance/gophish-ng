@@ -141,6 +141,16 @@ export interface CampaignResults {
   status: string;
   results: Result[] | null;
   timeline: Event[] | null;
+  /** When the recipients were made anonymous. */
+  personal_data_removed?: string;
+}
+
+/** A group that has people of a campaign. */
+export interface CampaignGroup {
+  id: number;
+  name: string;
+  num_targets: number;
+  in_campaign: number;
 }
 
 export interface ConfigTemplate {

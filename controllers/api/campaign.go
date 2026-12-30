@@ -161,6 +161,11 @@ func (as *Server) CampaignSMSExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if c.PersonalDataRemoved != nil {
+		campaignError(w, models.ErrPersonalDataRemoved)
+		return
+	}
+
 	var buf bytes.Buffer
 	cw := csv.NewWriter(&buf)
 	cw.Write([]string{"first_name", "last_name", "email", "phone", "tracking_url"})

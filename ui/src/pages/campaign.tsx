@@ -7,6 +7,7 @@ import { type Bar, EventLanes, Funnel } from "../components/charts.tsx";
 import { ConfigView } from "../components/config-view.tsx";
 import { toCsv } from "../csv.ts";
 import { AskReadCode, ExportEvents, type Reader, useReader } from "../components/read-code.tsx";
+import { RemoveDataDialog } from "../components/remove-data.tsx";
 import { type Change, diffConfig } from "../diff.ts";
 import { download, fmtDate, fmtSeconds, matches, plural, useLoad } from "../lib.ts";
 import { type Details, detailsOf, exportEvents, hasPasswords, isPasswordOf, NOT_SAVED, type Passwords, sealedIds, withPasswords } from "../passwords.ts";
@@ -29,6 +30,7 @@ export default function Campaign({ id }: { id: number }) {
   const [editing, setEditing] = useState(tab === "edit");
   const [unsaved, setUnsaved] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const reader = useReader(id);
   const status = load.data?.results.status;
   const live = status !== undefined && status !== "Completed";
@@ -42,6 +44,9 @@ export default function Campaign({ id }: { id: number }) {
   return (
     <Ready load={load}>{({ results: c, config, at }) => {
       const people = c.results ?? [];
+      const removed = c.personal_data_removed;
+      // Changes only matter for a campaign that can run again.
+      const shown = removed && tab === "edit" ? "results" : tab;
       const complete = async () => {
         const waiting = config.queue.waiting + config.queue.in_flight;
         if (await confirm({
@@ -56,15 +61,17 @@ export default function Campaign({ id }: { id: number }) {
             meta={<><Badge status={c.status} /><span>{plural(people.length, "recipient")}</span>{live && <span>Updated {at.toLocaleTimeString("en-GB")}</span>}</>}
             actions={<>
               {live && <Button icon="refresh" onClick={load.reload}>Refresh</Button>}
-              {live ? <Button icon="stop" onClick={() => void complete()}>Complete</Button> : <Button kind="primary" icon="play" onClick={() => setResuming(true)}>Resume</Button>}
+              {live ? <Button icon="stop" onClick={() => void complete()}>Complete</Button> : !removed && <Button kind="primary" icon="play" onClick={() => setResuming(true)}>Resume</Button>}
+              {!live && !removed && <Button icon="userX" onClick={() => setRemoving(true)}>Remove personal data</Button>}
               <Button icon="copy" href={`/campaigns/new?copy=${id}`}>Copy</Button>
               <Button kind="danger" icon="trash" onClick={() => void remove()}>Delete</Button>
             </>} />
-          <Tabs value={tab} onValue={setTab} tabs={[{ key: "results", label: "Results" }, { key: "configuration", label: "Configuration" }, { key: "edit", label: unsaved ? <>Edit<span class="dot" title="Unsaved changes" /><span class="sr"> (unsaved changes)</span></> : "Edit" }]} />
-          {tab === "results" && <Results c={c} config={config} reader={reader} reload={load.reload} />}
-          {tab === "configuration" && <Configuration history={config} onEdit={() => setTab("edit")} />}
-          {editing && <div class="tab-body" hidden={tab !== "edit"}><CampaignEdit key={config.revisions.at(-1)?.id ?? 0} id={id} history={config} people={people} onDirty={setUnsaved} onResume={() => setResuming(true)} onSaved={async () => { await load.reload(); setTab("configuration"); }} /></div>}
+          <Tabs value={shown} onValue={setTab} tabs={[{ key: "results", label: "Results" }, { key: "configuration", label: "Configuration" }, ...(removed ? [] : [{ key: "edit" as const, label: unsaved ? <>Edit<span class="dot" title="Unsaved changes" /><span class="sr"> (unsaved changes)</span></> : "Edit" }])]} />
+          {shown === "results" && <Results c={c} config={config} reader={reader} reload={load.reload} />}
+          {shown === "configuration" && <Configuration history={config} onEdit={removed ? undefined : () => setTab("edit")} />}
+          {editing && !removed && <div class="tab-body" hidden={tab !== "edit"}><CampaignEdit key={config.revisions.at(-1)?.id ?? 0} id={id} history={config} people={people} onDirty={setUnsaved} onResume={() => setResuming(true)} onSaved={async () => { await load.reload(); setTab("configuration"); }} /></div>}
           {resuming && <ResumeDialog id={id} history={config} unsaved={unsaved} onClose={() => setResuming(false)} onDone={async () => { setResuming(false); await load.reload(); }} />}
+          {removing && <RemoveDataDialog id={id} name={c.name} onClose={() => setRemoving(false)} onDone={async () => { setRemoving(false); await load.reload(); }} />}
         </>
       );
     }}</Ready>
@@ -92,6 +99,7 @@ function Results({ c, config, reader, reload }: { c: CampaignResults; config: Co
     const p = new URLSearchParams({ ...(show && { show }), ...(q.trim() && { q: q.trim() }) }).toString();
     history.replaceState(null, "", location.pathname + (p && `?${p}`) + location.hash);
   }, [show, q]);
+  const removed = c.personal_data_removed;
   const pick = (s: Show) => { setShow(s); setQ(""); table.current!.scrollIntoView({ block: "start" }); };
   const at = (step: number) => people.filter((r) => REACHED.indexOf(r.status) >= step).length;
   const failed = people.filter((r) => r.status === "Error").length;
@@ -130,11 +138,12 @@ function Results({ c, config, reader, reload }: { c: CampaignResults; config: Co
       <div class="columns">
         <section class="panel">
           <h2>How far recipients got</h2>
-          <Funnel bars={bars} total={people.length} />
-          {(failed > 0 || (!sms && (waiting > 0 || left.size > 0))) && <p class="links">{!sms && waiting > 0 && <button type="button" class="link" onClick={() => pick("waiting")}>{plural(waiting, "email")} waiting to be sent</button>}{left.size > 0 && !sms && <button type="button" class="link" onClick={() => pick("unsent")}>{plural(left.size, "person", "people")} left out</button>}{failed > 0 && <button type="button" class="link" onClick={() => pick("failed")}>{plural(failed, "email")} failed</button>}</p>}
+          <Funnel bars={removed ? bars.map(({ label, count }) => ({ label, count })) : bars} total={people.length} />
+          {!removed && (failed > 0 || (!sms && (waiting > 0 || left.size > 0))) && <p class="links">{!sms && waiting > 0 && <button type="button" class="link" onClick={() => pick("waiting")}>{plural(waiting, "email")} waiting to be sent</button>}{left.size > 0 && !sms && <button type="button" class="link" onClick={() => pick("unsent")}>{plural(left.size, "person", "people")} left out</button>}{failed > 0 && <button type="button" class="link" onClick={() => pick("failed")}>{plural(failed, "email")} failed</button>}</p>}
         </section>
-        <section class="panel"><h2>When it happened</h2><EventLanes events={events} /></section>
+        {!removed && <section class="panel"><h2>When it happened</h2><EventLanes events={events} /></section>}
       </div>
+      {removed ? <Notice level="info">The personal data of this campaign was removed on {fmtDate(removed)}. What remains is how many people did what.</Notice> : <>
       <MapSection people={people} />
       <div ref={table}><SubHead title="Recipients" actions={<>
         {(sms || people.some((r) => r.phone)) && <Button kind={sms ? "primary" : "plain"} icon="message" onClick={smsList}>Export SMS list</Button>}
@@ -158,6 +167,7 @@ function Results({ c, config, reader, reload }: { c: CampaignResults; config: Co
           ...(files ? [{ key: "attachment", title: "Attachment", sort: (r: Result) => Number(r.attachment_opened), cell: (r: Result) => (r.attachment_opened ? "Ran" : "") }] : []),
           { key: "reported", title: "Reported", class: "nowrap", sort: (r) => Number(r.reported), cell: (r) => (r.reported ? "Yes" : <Button kind="quiet" icon="flag" label={`Mark ${r.email} as reported`} onClick={() => void report(r)} />) },
         ]} />
+      </>}
     </>
   );
 }
@@ -260,7 +270,7 @@ function ReplayDialog({ details, onClose }: { details: Details; onClose: () => v
 
 const ACTIONS = { launched: "Launched", edited: "Edited", resumed: "Resumed" };
 
-function Configuration({ history, onEdit }: { history: ConfigHistory; onEdit: () => void }) {
+function Configuration({ history, onEdit }: { history: ConfigHistory; onEdit?: () => void }) {
   const revisions = history.revisions;
   const [pick, setPick] = useState(-1);
   const last = revisions.at(-1);

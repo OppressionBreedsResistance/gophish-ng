@@ -238,16 +238,19 @@ func saveGroup(g *Group) error {
 
 // DeleteGroup deletes a given group by group ID and user ID
 func DeleteGroup(g *Group) error {
-	err := db.Transaction(func(tx *gorm.DB) error {
-		if err := removeTargets(tx, g.Id); err != nil {
-			return err
-		}
-		return tx.Delete(g).Error
-	})
+	defer cleanFile()
+	err := db.Transaction(func(tx *gorm.DB) error { return deleteGroup(tx, g) })
 	if err != nil {
 		log.Error(err)
 	}
 	return err
+}
+
+func deleteGroup(tx *gorm.DB, g *Group) error {
+	if err := removeTargets(tx, g.Id); err != nil {
+		return err
+	}
+	return tx.Delete(g).Error
 }
 
 // removeTargets empties a group. In databases from older versions one target
@@ -259,7 +262,10 @@ func removeTargets(tx *gorm.DB, gid int64) error {
 	if err != nil {
 		return err
 	}
-	return tx.Where("group_id=?", gid).Delete(&GroupTarget{}).Error
+	if err := tx.Where("group_id=?", gid).Delete(&GroupTarget{}).Error; err != nil {
+		return err
+	}
+	return markDeleted(tx)
 }
 
 // addTargets adds people to a group. Every group has its own rows, so that

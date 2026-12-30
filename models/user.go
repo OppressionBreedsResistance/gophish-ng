@@ -5,6 +5,7 @@ import (
 	"time"
 
 	log "github.com/OppressionBreedsResistance/gophish-ng/logger"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -127,10 +128,11 @@ func DeleteUser(id int64) error {
 	if err != nil {
 		return err
 	}
+	defer cleanFile()
 	// Delete the campaigns
 	log.Infof("Deleting campaigns for user ID %d", id)
 	for _, campaign := range campaigns {
-		err = DeleteCampaign(campaign.Id)
+		err = deleteCampaign(campaign.Id)
 		if err != nil {
 			return err
 		}
@@ -166,7 +168,7 @@ func DeleteUser(id int64) error {
 		return err
 	}
 	for _, group := range groups {
-		err = DeleteGroup(&group)
+		err = db.Transaction(func(tx *gorm.DB) error { return deleteGroup(tx, &group) })
 		if err != nil {
 			return err
 		}
@@ -190,6 +192,9 @@ func DeleteUser(id int64) error {
 		return err
 	}
 	if err = DeleteIMAP(id); err != nil {
+		return err
+	}
+	if err = deleteTestEmails(db, "user_id=?", id); err != nil {
 		return err
 	}
 	// Finally, delete the user

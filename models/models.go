@@ -144,6 +144,55 @@ func protectDatabase(path string) error {
 	return nil
 }
 
+// secureDelete makes SQLite overwrite what is deleted. Otherwise it stays in the
+// file until something else needs the space. It is a setting of the connection,
+// so it is part of the address, which every new connection uses. SQLite still
+// leaves copies of rows it moves, for which there is cleanFile.
+func secureDelete(path string) string {
+	if strings.Contains(path, "?") {
+		return path + "&_secure_delete=on"
+	}
+	return path + "?_secure_delete=on"
+}
+
+// cleanVersion is the user_version of a SQLite file that was written anew after
+// personal data was last deleted. It is 0 in databases of earlier versions.
+const cleanVersion = 1
+
+func isSQLite() bool { return db.Name() == "sqlite" }
+
+// markDeleted notes, together with the deletion, that the file has to be
+// cleaned. If that fails or the server is stopped, the next start does it.
+func markDeleted(tx *gorm.DB) error {
+	if !isSQLite() {
+		return nil
+	}
+	return tx.Exec("PRAGMA user_version=0").Error
+}
+
+// cleanFile writes the SQLite file anew if personal data was deleted, because
+// parts of it may be left between the rows. It takes a while with a large
+// database, and as much free disk space. Must not be called in a transaction.
+func cleanFile() {
+	if !isSQLite() {
+		return
+	}
+	// One connection for all of it, so that nothing is deleted in between
+	err := db.Connection(func(tx *gorm.DB) error {
+		var version int
+		if err := tx.Raw("PRAGMA user_version").Scan(&version).Error; err != nil || version == cleanVersion {
+			return err
+		}
+		if err := tx.Exec("VACUUM").Error; err != nil {
+			return err
+		}
+		return tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", cleanVersion)).Error
+	})
+	if err != nil {
+		log.Errorf("Deleted personal data may still be in the database file. The next start tries to remove it again: %v", err)
+	}
+}
+
 // Setup initializes the database and runs any needed migrations.
 //
 // First, it establishes a connection to the database, then runs any migrations
@@ -190,7 +239,7 @@ func Setup(c *config.Config) error {
 	if chooseDBDialect(conf.DBName) == "mysql" {
 		dialector = gormmysql.Open(conf.DBPath)
 	} else {
-		dialector = sqlite.Open(conf.DBPath)
+		dialector = sqlite.Open(secureDelete(conf.DBPath))
 	}
 	gormConfig := &gorm.Config{
 		// Equivalent of the previous LogMode(false): GORM itself stays quiet,
@@ -230,6 +279,7 @@ func Setup(c *config.Config) error {
 		log.Error(err)
 		return err
 	}
+	cleanFile()
 	// Create the admin user if it doesn't exist
 	var userCount int64
 	var adminUser User

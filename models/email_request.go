@@ -7,6 +7,7 @@ import (
 	log "github.com/OppressionBreedsResistance/gophish-ng/logger"
 	"github.com/OppressionBreedsResistance/gophish-ng/mailer"
 	"github.com/gophish/gomail"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -91,6 +92,15 @@ func PostEmailRequest(s *EmailRequest) error {
 	// Only the request row: the Template and Page it references are existing
 	// objects and must not be written through.
 	return db.Omit(clause.Associations).Save(s).Error
+}
+
+// deleteTestEmails deletes the recipients of test emails. The links in these
+// emails stop working.
+func deleteTestEmails(tx *gorm.DB, which string, args ...interface{}) error {
+	if err := tx.Where(which, args...).Delete(&EmailRequest{}).Error; err != nil {
+		return err
+	}
+	return markDeleted(tx)
 }
 
 // GetEmailRequestByResultId retrieves the EmailRequest by the underlying rid

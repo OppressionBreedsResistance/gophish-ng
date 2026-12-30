@@ -40,6 +40,8 @@ type Campaign struct {
 	URL            string  `json:"url"`
 	HostAttachment bool    `json:"host_attachment"`
 	CampaignType   string  `json:"campaign_type"`
+	// PersonalDataRemoved is when the recipients were made anonymous.
+	PersonalDataRemoved *time.Time `json:"personal_data_removed,omitempty"`
 }
 
 // CampaignResults is a struct representing the results from a campaign
@@ -50,6 +52,8 @@ type CampaignResults struct {
 	// Results and Events are loaded by explicit queries, not a GORM relation.
 	Results []Result `json:"results,omitempty" gorm:"-"`
 	Events  []Event  `json:"timeline,omitempty" gorm:"-"`
+	// PersonalDataRemoved is when the recipients were made anonymous.
+	PersonalDataRemoved *time.Time `json:"personal_data_removed,omitempty"`
 }
 
 // CampaignSummaries is a struct representing the overview of campaigns
@@ -189,10 +193,23 @@ func (c *Campaign) UpdateStatus(s string) error {
 	return db.Table("campaigns").Where("id=?", c.Id).Update("status", s).Error
 }
 
-// AddEvent creates a new campaign event in the database
+// AddEvent creates a new campaign event in the database. A campaign whose
+// personal data was removed gets no more events, also not from someone who
+// opened the page just before.
 func AddEvent(e *Event, campaignID int64) error {
 	e.CampaignId = campaignID
 	e.Time = time.Now().UTC()
+	stored := db.Transaction(func(tx *gorm.DB) error {
+		var removed int64
+		err := tx.Model(&Campaign{}).Where("id=? and personal_data_removed is not null", campaignID).Count(&removed).Error
+		if err == nil && removed > 0 {
+			return ErrPersonalDataRemoved
+		}
+		return tx.Save(e).Error
+	})
+	if errors.Is(stored, ErrPersonalDataRemoved) {
+		return stored
+	}
 
 	whs, err := GetActiveWebhooks()
 	if err == nil {
@@ -208,7 +225,7 @@ func AddEvent(e *Event, campaignID int64) error {
 		log.Errorf("error getting active webhooks: %v", err)
 	}
 
-	return db.Save(e).Error
+	return stored
 }
 
 // getDetails retrieves the related attributes of the campaign
@@ -535,6 +552,7 @@ func PostCampaign(c *Campaign, uid int64) error {
 	c.UserId = uid
 	c.CreatedDate = time.Now().UTC()
 	c.CompletedDate = time.Time{}
+	c.PersonalDataRemoved = nil
 	c.Status = CampaignQueued
 	if c.LaunchDate.IsZero() {
 		c.LaunchDate = c.CreatedDate
@@ -671,41 +689,50 @@ func PostCampaign(c *Campaign, uid int64) error {
 
 // DeleteCampaign deletes the specified campaign
 func DeleteCampaign(id int64) error {
+	defer cleanFile()
+	return deleteCampaign(id)
+}
+
+func deleteCampaign(id int64) error {
 	campaignChanges.Lock()
 	defer campaignChanges.Unlock()
 	log.WithFields(logrus.Fields{
 		"campaign_id": id,
 	}).Info("Deleting campaign")
-	// Delete all the campaign results
-	err := db.Where("campaign_id=?", id).Delete(&Result{}).Error
+	// First, so that the campaign can be deleted again if this fails
+	err := deleteHostedAttachments(id)
+	if err == nil {
+		err = db.Transaction(func(tx *gorm.DB) error {
+			c := Campaign{}
+			if err := tx.Select("user_id").Where("id=?", id).Find(&c).Error; err != nil {
+				return err
+			}
+			// All of them, because it isn't known which templates it had before
+			if err := deleteTestEmails(tx, "user_id=?", c.UserId); err != nil {
+				return err
+			}
+			for _, rows := range []interface{}{&Result{}, &Event{}, &MailLog{}, &CampaignRevision{}} {
+				if err := tx.Where("campaign_id=?", id).Delete(rows).Error; err != nil {
+					return err
+				}
+			}
+			return tx.Delete(&Campaign{Id: id}).Error
+		})
+	}
+	if err == nil {
+		// An email may have been in the making. See hostAttachment.
+		err = deleteHostedAttachments(id)
+	}
 	if err != nil {
 		log.Error(err)
-		return err
 	}
-	err = db.Where("campaign_id=?", id).Delete(&Event{}).Error
-	if err != nil {
-		log.Error(err)
-		return err
-	}
-	err = db.Where("campaign_id=?", id).Delete(&MailLog{}).Error
-	if err != nil {
-		log.Error(err)
-		return err
-	}
-	err = db.Where("campaign_id=?", id).Delete(&CampaignRevision{}).Error
-	if err != nil {
-		log.Error(err)
-		return err
-	}
-	// Delete the campaign
-	err = db.Delete(&Campaign{Id: id}).Error
-	if err != nil {
-		log.Error(err)
-	}
-	// Clean up any hosted attachments for this campaign
-	campaignDir := filepath.Join("static", "endpoint", "attachments", fmt.Sprintf("%d", id))
-	os.RemoveAll(campaignDir)
 	return err
+}
+
+// deleteHostedAttachments deletes the files made for the recipients of a
+// campaign.
+func deleteHostedAttachments(id int64) error {
+	return os.RemoveAll(filepath.Join("static", "endpoint", "attachments", fmt.Sprintf("%d", id)))
 }
 
 // CompleteCampaign effectively "ends" a campaign.

@@ -181,6 +181,11 @@ func DeleteTemplate(id int64, uid int64) error {
 		return err
 	}
 
+	if err := deleteTestEmails(db, "user_id=? and template_id=?", uid, id); err != nil {
+		log.Error(err)
+		return err
+	}
+
 	// Finally, delete the template itself
 	err = db.Where("user_id=?", uid).Delete(&Template{Id: id}).Error
 	if err != nil {

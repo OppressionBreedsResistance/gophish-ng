@@ -46,6 +46,26 @@ Failed emails can be tried again. People who were left out when the campaign was
 
 **Resume** makes the links work again and adds new events to the existing results. Nothing is sent unless you choose to send to the people who were still waiting, or to try failed emails again. If the emails were being spread over time and that time has passed, you choose the new pace.
 
+## Removing personal data
+
+When a project is over, **Remove personal data** in a completed campaign makes its recipients anonymous. Nothing is removed by itself, and it can't be undone, so finish your report and export what you need first.
+
+| Stays | Is deleted |
+|-------|------------|
+| How many people opened, clicked, submitted data, ran the attachment or reported the message | Names, addresses, phone numbers and positions |
+| The configuration of the campaign | IP addresses, locations, browsers and everything people typed, also encrypted passwords |
+| | The timeline, because the time of an event can tell who it was |
+| | The IDs in the links, hosted attachments, and the recipients of all your test emails |
+
+The results are stored in random order, so that nobody can be found by their place in the list of recipients. The campaign can't be resumed afterwards.
+
+The same people are usually still in a group. The dialog lists the groups that have people of the campaign, and deletes those you choose.
+
+!!! warning "What this doesn't reach"
+    Backups and snapshots of the server, exported files, data sent to webhooks, and logs. The log of Gophish-NG has the address of everybody who was sent an email, and the log of a web server in front of it has the IDs from the links.
+
+With SQLite, Gophish-NG writes the database file anew after personal data, a campaign, a group or a user was deleted, so that nothing is left in it. This takes free disk space of about twice the size of the database. If it fails, the log says so and the next start tries again. With MySQL, it depends on the server when deleted data is really gone.
+
 ## Templates, pages and profiles in use
 
 The lists of templates, landing pages and sending profiles show which active campaigns use them, and their forms say so before you save. **Save as a copy** leaves the campaigns as they are.
@@ -58,4 +78,6 @@ The lists of templates, landing pages and sending profiles show which active cam
 | `GET /api/campaigns/{id}/config` | Current configuration, recorded versions and the state of the queue |
 | `PUT /api/campaigns/{id}/config` | Change `name`, `url`, `template`, `page`, `smtp`, `launch_date`, `send_by_date`, `add_groups`, `retry_failed`, `send_unsent`; leave out what should stay |
 | `POST /api/campaigns/{id}/resume` | Resume, with `send_remaining`, `retry_failed` and `send_by_date` |
+| `GET /api/campaigns/{id}/groups` | Your groups that have people of the campaign |
+| `POST /api/campaigns/{id}/remove-personal-data` | Remove the personal data of a completed campaign, and the groups whose IDs are in `groups` |
 | `POST /api/campaigns/{id}/results/{rid}/report` | Mark a recipient as having reported the message |

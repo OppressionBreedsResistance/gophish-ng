@@ -94,6 +94,34 @@ func (as *Server) CampaignResume(w http.ResponseWriter, r *http.Request) {
 	}, http.StatusOK)
 }
 
+// CampaignGroups lists the groups that have people of the campaign.
+func (as *Server) CampaignGroups(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.ParseInt(mux.Vars(r)["id"], 0, 64)
+	groups, err := models.GetCampaignGroups(id, ctx.Get(r, "user_id").(int64))
+	if err != nil {
+		campaignError(w, err)
+		return
+	}
+	JSONResponse(w, groups, http.StatusOK)
+}
+
+// CampaignRemovePersonalData deletes who the recipients of a completed campaign
+// were, and the groups that are listed.
+func (as *Server) CampaignRemovePersonalData(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.ParseInt(mux.Vars(r)["id"], 0, 64)
+	req := struct {
+		Groups []int64 `json:"groups"`
+	}{}
+	if !decode(w, r, &req) {
+		return
+	}
+	if err := models.RemovePersonalData(id, ctx.Get(r, "user_id").(int64), req.Groups); err != nil {
+		campaignError(w, err)
+		return
+	}
+	JSONResponse(w, models.Response{Success: true, Message: "Personal data removed"}, http.StatusOK)
+}
+
 // CampaignReportResult marks a recipient as having reported the email, for
 // reports that arrive outside of the tracked channels.
 func (as *Server) CampaignReportResult(w http.ResponseWriter, r *http.Request) {

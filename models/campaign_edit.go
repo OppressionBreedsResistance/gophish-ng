@@ -231,6 +231,9 @@ func ResumeCampaign(id int64, uid int64, opts ResumeOptions) (int, error) {
 	if c.Status != CampaignComplete {
 		return 0, ErrCampaignNotCompleted
 	}
+	if c.PersonalDataRemoved != nil {
+		return 0, ErrPersonalDataRemoved
+	}
 	if c.Page.Id == 0 {
 		return 0, ErrPageNotFound
 	}

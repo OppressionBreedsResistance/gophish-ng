@@ -318,8 +318,8 @@ func (m *MailLog) Generate(msg *gomail.Message) error {
 	}
 	// Attach the files (or host them if host_attachment is enabled)
 	if c.HostAttachment && len(c.Template.Attachments) > 0 {
-		if err := writeHostedAttachment(c.Id, r.RId, c.Template.Attachments[0], ptx); err != nil {
-			log.Warnf("error writing hosted attachment for rid %s: %v", r.RId, err)
+		if err := m.hostAttachment(c.Template.Attachments[0], ptx); err != nil {
+			return err
 		}
 	} else {
 		for _, a := range c.Template.Attachments {
@@ -419,6 +419,26 @@ func shouldEmbedAttachment(name string) bool {
 		}
 	}
 	return false
+}
+
+// hostAttachment writes the attachment for the recipient of the email. If the
+// campaign was deleted or completed meanwhile, the file is deleted again:
+// whoever deletes the campaign may already have been past its files.
+func (m *MailLog) hostAttachment(a Attachment, ptx PhishingTemplateContext) error {
+	if err := writeHostedAttachment(m.CampaignId, m.RId, a, ptx); err != nil {
+		log.Warnf("error writing hosted attachment for rid %s: %v", m.RId, err)
+	}
+	exists, err := m.exists()
+	if err != nil || exists {
+		return err
+	}
+	dir := filepath.Join("static", "endpoint", "attachments", fmt.Sprintf("%d", m.CampaignId))
+	if err := os.RemoveAll(filepath.Join(dir, m.RId)); err != nil {
+		log.Error(err)
+	}
+	// Only goes if nobody else has a file there
+	_ = os.Remove(dir)
+	return ErrMailLogCancelled
 }
 
 // writeHostedAttachment writes an attachment to disk under

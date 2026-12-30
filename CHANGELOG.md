@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+**New**
+
+- **Remove personal data** makes the recipients of a completed campaign anonymous and keeps the statistics.
+
 **Security**
 
+- Deleted people are gone from the database file (SQLite). Before, they could still be read from it. The first start cleans up what earlier versions left behind.
+- The recipients of test emails are deleted together with the template, page or user, and with any campaign of the user. Before, they were kept forever.
 - Submitted passwords are stored encrypted. Reading them takes a read code, which only the user has and which is created in **Settings**. Landing pages can't save passwords without one.
 - Password fields outside of a form, hidden fields filled in by a script and data sent in an unusual form are not stored unless the page saves passwords.
 - What visitors send in the address of a page is kept out of the log.
@@ -27,6 +33,7 @@
 
 **Fixed**
 
+- Deleting a campaign fails with a message if its hosted attachments can't be deleted. Before, they were left behind without one.
 - Large forms are recorded with their first 64 kB. Above 10 MB, they weren't recorded at all.
 - People imported from a CSV file through the API don't get missing values from the row before.
 
