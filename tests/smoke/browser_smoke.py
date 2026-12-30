@@ -61,6 +61,8 @@ with sync_playwright() as p:
     errors = []
     page.on("console", lambda m: errors.append(f"{page.url}: {m.text}") if m.type == "error" and "about:srcdoc" not in m.text else None)  # previews block scripts on purpose
     page.on("pageerror", lambda e: errors.append(f"{page.url}: {e}"))
+    asked, asked_on_save = [], []  # where the browser asked whether to leave the page
+    page.on("dialog", lambda d: (asked.append(page.url), d.accept()))
 
     def shot(name, full=True):
         page.screenshot(path=os.path.join(SHOTS, name + ".png"), full_page=full)
@@ -76,6 +78,8 @@ with sync_playwright() as p:
     def saved(path):
         page.wait_for_url(ADMIN + path)
         page.wait_for_selector(".toast")
+        asked_on_save.extend(asked)
+        asked.clear()
 
     def code(text):
         page.locator(".cm-content").click()
@@ -183,8 +187,9 @@ with sync_playwright() as p:
         button("Save group").click()
         expect(page.locator(".has-error input[type=email]")).to_be_focused()
         check("C9 saving with an error leads to the bad address", page.locator(".has-error input[type=email]").input_value() == "zle@")
-        page.on("dialog", lambda d: d.accept())
         go("/groups/new")
+        check("C10 leaving with unsaved changes asks first", len(asked) == 1, str(asked))
+        asked.clear()
         page.get_by_label("Group name").fill("Other client")
         for address in ("ktos@gmial.com", LONG):
             button("Add a person").click()
@@ -701,6 +706,7 @@ with sync_playwright() as p:
         theme.select_option(label="System")
         check("P5 System follows the computer again", page.evaluate("document.documentElement.dataset.theme === undefined"))
         check("M1 no errors in the browser console", not errors, "\n".join(errors[:10]))
+        check("M2 saving never asks whether to leave the page", not asked_on_save, "\n".join(asked_on_save))
     except Exception as e:  # noqa: BLE001 - report where the run stopped
         line = next((f.lineno for f in reversed(traceback.extract_tb(e.__traceback__)) if f.filename == __file__), 0)
         check(f"stopped at line {line}, {page.url}", False, str(e)[:900])

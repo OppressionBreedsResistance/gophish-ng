@@ -34,6 +34,7 @@
 
 **Fixed**
 
+- The browser asked whether to leave the page after saving a template, landing page, sending profile or group, although everything was saved.
 - The search in the HTML editor (Ctrl+F) was unreadable in the dark theme.
 - Deleting a campaign fails with a message if its hosted attachments can't be deleted. Before, they were left behind without one.
 - Large forms are recorded with their first 64 kB. Above 10 MB, they weren't recorded at all.

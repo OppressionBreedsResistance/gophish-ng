@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const seconds = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -65,9 +65,12 @@ export function useLoad<V>(load: () => Promise<V>): Loaded<V> {
   return { ...state, reload };
 }
 
-/** Asks before leaving the page while there are unsaved changes. */
+/**
+ * Asks before leaving the page while there are unsaved changes. A layout effect, because the editors leave right after
+ * saving, and other effects only run once the browser has painted: it would still ask then.
+ */
 export function useUnsaved(dirty: boolean): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!dirty) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     addEventListener("beforeunload", ask);
